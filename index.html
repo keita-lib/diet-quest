@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ダイエットクエスト">
+<meta name="theme-color" content="#1b1631">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>ダイエットクエスト</title>
+<style>
+:root{--bg:#1b1631;--card:#272047;--line:#3a3166;--fg:#f1ecff;--sub:#a79fcf;--acc:#ffb86b;--pink:#ff7eb6;--ok:#6be0a8;--warn:#ff6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,"Hiragino Sans",sans-serif;
+  padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 8px;color:var(--sub);font-weight:600;letter-spacing:.05em}
+.row{display:flex;gap:10px;align-items:center}
+.grow{flex:1}
+.avatar{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:28px;font-weight:700;
+  background:linear-gradient(135deg,var(--pink),var(--acc));color:#1b1631}
+.bubble{background:#1b1631;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px}
+.bar{height:10px;border-radius:5px;background:#1b1631;overflow:hidden}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--pink))}
+.bar.heart>i{background:var(--pink)}
+.small{font-size:12px;color:var(--sub)}
+label{display:block;font-size:13px;color:var(--sub);margin:8px 0 2px}
+input[type=number],input[type=text]{width:100%;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#1b1631;color:var(--fg)}
+.chk{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.chk button{flex:1;min-width:70px}
+button{font:inherit;color:var(--fg);background:#1b1631;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+button.on{background:var(--ok);color:#10281d;border-color:var(--ok);font-weight:700}
+button.main{width:100%;margin-top:12px;background:linear-gradient(90deg,var(--acc),var(--pink));color:#1b1631;border:0;font-weight:700;font-size:17px;padding:13px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#120e24;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:14px 4px;color:var(--sub)}
+nav button.cur{color:var(--acc);font-weight:700}
+.view{display:none}.view.cur{display:block}
+.stage{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.stage:last-child{border:0}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none}
+.stage.done .dot{background:var(--ok)}.stage.now .dot{background:var(--acc)}
+.stage.lock{opacity:.45}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--acc);color:var(--acc);font-size:12px;margin:3px 4px 0 0}
+.warn{border-color:var(--warn);color:#ffd0d0}
+svg text{fill:var(--sub);font-size:10px}
+</style>
+</head>
+<body>
+<main>
+
+<section id="v-home" class="view cur">
+  <div class="card">
+    <div class="row">
+      <div class="avatar" id="av">ミ</div>
+      <div class="grow">
+        <div><b id="cname">ミナ</b> <span class="small" id="mood"></span></div>
+        <div class="small">好感度 <span id="aff"></span></div>
+        <div class="bar heart"><i id="affbar"></i></div>
+      </div>
+    </div>
+    <div class="bubble" id="say" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><b id="lv"></b><span class="grow"></span><span class="small" id="xptxt"></span></div>
+    <div class="bar" style="margin-top:6px"><i id="xpbar"></i></div>
+    <div class="small" style="margin-top:6px">連続記録 <b id="streak"></b> 日</div>
+  </div>
+
+  <div class="card">
+    <h2>今日の記録</h2>
+    <label>体重 (kg)</label>
+    <input id="w" type="number" inputmode="decimal" step="0.1" placeholder="例 68.4">
+    <label>食事（食べた分を記録するほど経験値が入る。抜くのは推奨しない）</label>
+    <div class="chk" id="meals"></div>
+    <label>食事の質</label>
+    <div class="chk"><button id="veg">野菜を食べた</button><button id="pro">たんぱく質を意識した</button></div>
+    <label>運動（分）</label>
+    <input id="ex" type="number" inputmode="numeric" step="5" min="0" placeholder="0">
+    <button class="main" id="save">記録する</button>
+    <div class="small" id="gain" style="margin-top:8px"></div>
+  </div>
+</section>
+
+<section id="v-quest" class="view">
+  <div class="card"><h2>冒険の進み具合</h2><div id="stages"></div></div>
+  <div class="card"><h2>体重の壁（ボス）</h2><div id="boss"></div></div>
+  <div class="card"><h2>称号</h2><div id="badges"></div></div>
+  <div class="card"><h2>思い出</h2><div id="events"></div></div>
+</section>
+
+<section id="v-log" class="view">
+  <div class="card"><h2>体重の推移</h2><div id="chart"></div></div>
+  <div class="card"><h2>履歴</h2><div id="hist"></div></div>
+</section>
+
+<section id="v-set" class="view">
+  <div class="card">
+    <h2>設定</h2>
+    <label>相棒の名前</label><input id="s-name" type="text">
+    <label>開始体重 (kg)</label><input id="s-start" type="number" inputmode="decimal" step="0.1">
+    <label>目標体重 (kg)</label><input id="s-goal" type="number" inputmode="decimal" step="0.1">
+    <button class="main" id="s-save">保存</button>
+  </div>
+  <div class="card">
+    <h2>バックアップ</h2>
+    <div class="small">データはこの端末のブラウザ内にだけ保存される。機種変更の前に書き出しておくこと。</div>
+    <div class="row" style="margin-top:8px">
+      <button class="grow" id="exp">書き出し</button><button class="grow" id="imp">読み込み</button>
+    </div>
+    <input id="file" type="file" accept="application/json" hidden>
+  </div>
+  <div class="card small">体重の減少そのものには経験値は入らない。記録する行動だけが報酬。週に体重の 1% を超えるペースで減ると、相棒が止めに入る。体調に不安がある場合は医療機関に相談すること。</div>
+</section>
+
+</main>
+<nav>
+  <button data-v="home" class="cur">ホーム</button>
+  <button data-v="quest">冒険</button>
+  <button data-v="log">記録</button>
+  <button data-v="set">設定</button>
+</nav>
+
+<script>
+"use strict";
+// ---------- 保存 ----------
+const KEY = "dietquest.v1";
+const def = () => ({name:"ミナ", start:null, goal:null, logs:{}});
+let S = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || "{}"));
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const $ = id => document.getElementById(id);
+
+// 日付キー（端末のローカル日付）
+const ymd = d => { const z = n => String(n).padStart(2,"0"); return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate()); };
+const today = () => ymd(new Date());
+const addDays = (k, n) => { const d = new Date(k+"T00:00:00"); d.setDate(d.getDate()+n); return ymd(d); };
+
+// ---------- ゲームのルール ----------
+const MEALS = ["朝食","昼食","夕食","間食"];
+// 1 日の基本経験値。体重の増減は一切評価しない。
+function dayBase(l){
+  let x = 0;
+  if (l.weight) x += 20;
+  x += (l.meals||[]).filter(Boolean).length * 10;
+  if (l.veg) x += 10;
+  if (l.pro) x += 10;
+  x += Math.min(Math.floor((l.ex||0)/10), 3) * 5;
+  return x;
+}
+const isLogged = l => l && (l.weight || (l.meals||[]).some(Boolean) || l.veg || l.pro || l.ex);
+
+// 全履歴から経験値・連続日数を毎回再計算（編集しても矛盾しない）
+function calc(){
+  const keys = Object.keys(S.logs).filter(k => isLogged(S.logs[k])).sort();
+  let xp = 0, streak = 0, prev = null, best = 0;
+  for (const k of keys){
+    streak = (prev && addDays(prev,1) === k) ? streak+1 : 1;
+    best = Math.max(best, streak);
+    xp += dayBase(S.logs[k]) + Math.min(streak,10) * 3;
+    prev = k;
+  }
+  // 今日・昨日のどちらにも記録がなければ連続は途切れている
+  const live = (prev === today() || prev === addDays(today(),-1)) ? streak : 0;
+  return {xp, days: keys.length, streak: live, best};
+}
+const levelOf = xp => Math.floor(Math.sqrt(xp/40)) + 1;
+const xpForLevel = lv => (lv-1)*(lv-1)*40;
+
+const STAGES = ["はじまりの草原","小鳥の森","ひだまりの街道","霧の渓谷","星見の丘","砂時計の砂漠","氷の回廊","夜明けの城門","王都ルミナ","終わりなき空"];
+const STAGE_XP = 150; // 1 ステージあたり
+
+const EVENTS = [
+  {a:3,  t:"はじめての会話", s:"……記録、続けてくれてありがとう。まだ名前を呼ぶのは少し照れるけど、これからもよろしくね。"},
+  {a:10, t:"夕暮れの約束", s:"ねえ、無理に頑張らなくていいからね。食べた日も、食べすぎた日も、ちゃんと書いてくれたら私は嬉しい。"},
+  {a:25, t:"星見の丘で", s:"ここから見える灯りの一つ一つが、毎日の記録みたいだなって思ったの。あなたの灯りが一番明るいよ。"},
+  {a:50, t:"ひみつの打ち明け話", s:"最初は旅の案内役のつもりだったの。でも今は、あなたの毎日を見るのが楽しみになってる。……変かな？"},
+  {a:80, t:"約束の続き", s:"目標に届いても、届かなくても、この旅は続けようね。次の景色もあなたと見たいから。"}
+];
+
+function affinity(c){ return c.days*5 + Math.min(c.best,30); }
+
+// 体重の 1 週間あたり減少率（%）
+function weeklyRate(){
+  const ks = Object.keys(S.logs).filter(k => S.logs[k].weight).sort();
+  if (ks.length < 2) return null;
+  const last = ks[ks.length-1], lw = S.logs[last].weight;
+  const ref = addDays(last,-7);
+  const old = ks.filter(k => k <= ref).pop();
+  if (!old) return null;
+  const days = (new Date(last) - new Date(old)) / 86400000;
+  if (days < 5) return null;
+  const rate = (S.logs[old].weight - lw) / S.logs[old].weight * 100 / days * 7;
+  return rate;
+}
+
+// 相棒のセリフ
+function line(c){
+  const t = S.logs[today()];
+  const r = weeklyRate();
+  if (r !== null && r > 1) return {m:"心配", s:"最近、減るペースがちょっと速いよ。体を壊したら元も子もないから、今日はしっかり食べてね。ご褒美はいつもの記録だけで十分だから。"};
+  if (isLogged(t)){
+    if (t.meals && t.meals.filter(Boolean).length >= 3) return {m:"ごきげん", s:"今日はちゃんと食べてて偉いね。食べることも冒険の準備だよ。"};
+    return {m:"にっこり", s:"記録ありがとう。夜にもう一度、食事を足しに来てくれてもいいからね。"};
+  }
+  if (c.days === 0) return {m:"はじめまして", s:"はじめまして。今日から一緒に旅をしよう。まずは体重と、今日食べたものを教えて？"};
+  if (c.streak === 0) return {m:"さみしい", s:"おかえり。少し間があいたけど、責めたりしないよ。今日の分から、また始めよう。"};
+  return {m:"待ってた", s:"待ってたよ。連続 "+c.streak+" 日目、今日も一緒に進もう。"};
+}
+
+// ---------- 画面 ----------
+let draft = null;
+function loadDraft(){
+  const t = S.logs[today()] || {};
+  draft = {weight:t.weight||"", meals:(t.meals||[false,false,false,false]).slice(), veg:!!t.veg, pro:!!t.pro, ex:t.ex||""};
+  $("w").value = draft.weight; $("ex").value = draft.ex;
+}
+function renderChecks(){
+  $("meals").innerHTML = MEALS.map((m,i)=>`<button data-i="${i}" class="${draft.meals[i]?"on":""}">${m}</button>`).join("");
+  $("veg").className = draft.veg ? "on":""; $("pro").className = draft.pro ? "on":"";
+}
+
+function render(){
+  const c = calc(), lv = levelOf(c.xp);
+  const a = affinity(c), ln = line(c);
+  $("cname").textContent = S.name; $("av").textContent = S.name.slice(0,1);
+  $("mood").textContent = "（"+ln.m+"）"; $("say").textContent = ln.s;
+  const nextEv = EVENTS.find(e => e.a > a);
+  $("aff").textContent = a + (nextEv ? " / 次の思い出 "+nextEv.a : "");
+  $("affbar").style.width = (nextEv ? Math.min(100, a/nextEv.a*100) : 100)+"%";
+  $("lv").textContent = "Lv."+lv;
+  const lo = xpForLevel(lv), hi = xpForLevel(lv+1);
+  $("xptxt").textContent = c.xp+" XP（次まで "+(hi-c.xp)+"）";
+  $("xpbar").style.width = ((c.xp-lo)/(hi-lo)*100)+"%";
+  $("streak").textContent = c.streak;
+
+  // 冒険
+  const cur = Math.floor(c.xp / STAGE_XP);
+  $("stages").innerHTML = STAGES.map((n,i)=>{
+    const st = i < cur ? "done" : i === cur ? "now" : "lock";
+    const extra = i === cur ? `<div class="bar" style="margin-top:4px"><i style="width:${(c.xp%STAGE_XP)/STAGE_XP*100}%"></i></div>` : "";
+    return `<div class="stage ${st}"><span class="dot"></span><div class="grow"><div>${i+1}. ${n}</div>${extra}</div></div>`;
+  }).join("");
+
+  // ボス（体重の壁）：開始体重から 1kg ごとの節目
+  const ws = Object.keys(S.logs).filter(k=>S.logs[k].weight).sort();
+  const nowW = ws.length ? S.logs[ws[ws.length-1]].weight : null;
+  let boss = '<div class="small">設定で開始体重と目標体重を入れると、体重の壁が現れる。</div>';
+  const badges = [];
+  if (S.start && S.goal && S.start > S.goal){
+    const total = Math.floor(S.start - S.goal);
+    const lost = nowW === null ? 0 : S.start - nowW;
+    const beaten = Math.max(0, Math.min(total, Math.floor(lost)));
+    for (let i=1;i<=beaten;i++) badges.push(i+" kg の壁を越えし者");
+    const next = (S.start - (beaten+1)).toFixed(1);
+    boss = beaten >= total && nowW !== null && nowW <= S.goal
+      ? "<b>最終ボスを撃破。</b> 目標体重に到達した。ここからは維持の旅になる。"
+      : `現在の壁：<b>${next} kg</b>（あと ${nowW===null?"-":Math.max(0,(nowW-next)).toFixed(1)} kg）<div class="small">撃破 ${beaten} / ${total}。急がなくていい。壁は逃げない。</div>`;
+  }
+  $("boss").innerHTML = boss;
+  if (c.best >= 7) badges.push("7 日連続");
+  if (c.best >= 30) badges.push("30 日連続");
+  if (c.days >= 100) badges.push("100 日の旅人");
+  $("badges").innerHTML = badges.length ? badges.map(b=>`<span class="badge">${b}</span>`).join("") : '<span class="small">まだ称号はない。</span>';
+
+  const got = EVENTS.filter(e => e.a <= a);
+  $("events").innerHTML = got.length ? got.map(e=>`<div style="margin-bottom:10px"><b>${e.t}</b><div class="small" style="color:var(--fg)">${e.s}</div></div>`).join("") : '<span class="small">好感度 '+EVENTS[0].a+' で最初の思い出が開く。</span>';
+
+  renderChart(ws); renderHist();
+}
+
+function renderChart(ws){
+  const pts = ws.slice(-30).map(k=>({k, w:S.logs[k].weight}));
+  if (pts.length < 2){ $("chart").innerHTML = '<div class="small">体重を 2 日分記録するとグラフが出る。</div>'; return; }
+  const W=480,H=160,P=28;
+  const mn = Math.min(...pts.map(p=>p.w), S.goal||1e9)-0.5, mx = Math.max(...pts.map(p=>p.w))+0.5;
+  const x = i => P + i*(W-P*1.5)/(pts.length-1), y = v => H-P - (v-mn)/(mx-mn)*(H-P*1.5);
+  const path = pts.map((p,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(p.w).toFixed(1)).join(" ");
+  const goal = S.goal && S.goal>=mn ? `<line x1="${P}" x2="${W}" y1="${y(S.goal)}" y2="${y(S.goal)}" stroke="#6be0a8" stroke-dasharray="4 4"/><text x="${P}" y="${y(S.goal)-3}">目標 ${S.goal}</text>` : "";
+  $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%">${goal}<path d="${path}" fill="none" stroke="#ffb86b" stroke-width="2"/>`+
+    pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.w)}" r="3" fill="#ff7eb6"/>`).join("")+
+    `<text x="${P}" y="${H-8}">${pts[0].k.slice(5)}</text><text x="${W-40}" y="${H-8}">${pts[pts.length-1].k.slice(5)}</text>`+
+    `<text x="2" y="${y(mx)+4}">${mx.toFixed(1)}</text><text x="2" y="${y(mn)}">${mn.toFixed(1)}</text></svg>`;
+}
+function renderHist(){
+  const ks = Object.keys(S.logs).filter(k=>isLogged(S.logs[k])).sort().reverse().slice(0,30);
+  $("hist").innerHTML = ks.length ? ks.map(k=>{
+    const l = S.logs[k];
+    return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${k.slice(5)}</span><span>${l.weight?l.weight+" kg":"-"}</span><span class="small" style="width:90px;text-align:right">+${dayBase(l)} XP</span></div>`;
+  }).join("") : '<span class="small">まだ記録がない。</span>';
+}
+
+// ---------- 操作 ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button,.view").forEach(e => e.classList.remove("cur"));
+  b.classList.add("cur"); $("v-"+b.dataset.v).classList.add("cur"); window.scrollTo(0,0);
+});
+$("meals").onclick = e => { const i = e.target.dataset.i; if (i===undefined) return; draft.meals[i] = !draft.meals[i]; renderChecks(); };
+$("veg").onclick = () => { draft.veg = !draft.veg; renderChecks(); };
+$("pro").onclick = () => { draft.pro = !draft.pro; renderChecks(); };
+
+$("save").onclick = () => {
+  const w = parseFloat($("w").value), ex = parseInt($("ex").value,10);
+  // 体重は常識的な範囲だけ受け付ける（入力ミス対策）
+  if ($("w").value && !(w >= 20 && w <= 300)) { alert("体重は 20〜300 kg の範囲で入れてね。"); return; }
+  const before = calc().xp;
+  S.logs[today()] = {weight: w||null, meals: draft.meals, veg: draft.veg, pro: draft.pro, ex: ex||0};
+  if (S.start === null && w) { S.start = w; }
+  save(); render();
+  $("gain").textContent = "記録した。+" + (calc().xp - before) + " XP";
+};
+
+$("s-save").onclick = () => {
+  S.name = $("s-name").value.trim() || "ミナ";
+  S.start = parseFloat($("s-start").value) || null;
+  S.goal = parseFloat($("s-goal").value) || null;
+  save(); render(); alert("保存した。");
+};
+$("exp").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], {type:"application/json"}));
+  a.download = "dietquest-"+today()+".json"; a.click();
+};
+$("imp").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  try { const j = JSON.parse(await e.target.files[0].text());
+    if (!j.logs) throw 0;
+    if (!confirm("今のデータを上書きして読み込む？")) return;
+    S = Object.assign(def(), j); save(); init();
+  } catch { alert("読み込めないファイルだった。"); }
+};
+
+function init(){
+  $("s-name").value = S.name; $("s-start").value = S.start||""; $("s-goal").value = S.goal||"";
+  loadDraft(); renderChecks(); render();
+}
+init();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
