@@ -23,7 +23,7 @@ h2{font-size:15px;margin:0 0 8px;color:var(--sub);font-weight:600;letter-spacing
 .avatar{width:104px;height:104px;border-radius:50%;flex:none;overflow:hidden;border:2px solid var(--pink);
   background:linear-gradient(160deg,#3b2f72,#6a4a9c)}
 .avatar svg{display:block;width:100%;height:100%}
-.stage{position:relative;height:270px;margin-bottom:10px;border-radius:12px;display:grid;place-items:center;overflow:hidden;
+.stage{position:relative;height:270px;margin-bottom:10px;border-radius:12px;display:grid;grid-template-columns:100%;place-items:center;overflow:hidden;
   background:radial-gradient(ellipse at 50% 85%,#5a4a9a 0%,#3b2f72 45%,#2a2352 100%)}
 .stage.g3 .avatar{display:none}
 .sndbtn{position:absolute;top:8px;right:8px;padding:4px 10px;font-size:12px;border-radius:999px;background:#1b1631cc;color:var(--sub);z-index:2}
@@ -34,7 +34,7 @@ h2{font-size:15px;margin:0 0 8px;color:var(--sub);font-weight:600;letter-spacing
 .bar.heart>i{background:var(--pink)}
 .small{font-size:12px;color:var(--sub)}
 label{display:block;font-size:13px;color:var(--sub);margin:8px 0 2px}
-input[type=number],input[type=text]{width:100%;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#1b1631;color:var(--fg)}
+input[type=number],input[type=text],select{width:100%;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#1b1631;color:var(--fg)}
 .chk{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .chk button{flex:1;min-width:70px}
 button{font:inherit;color:var(--fg);background:#1b1631;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
@@ -51,6 +51,14 @@ nav button.cur{color:var(--acc);font-weight:700}
 .stage.lock{opacity:.45}
 .badge{display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid var(--acc);color:var(--acc);font-size:12px;margin:3px 4px 0 0}
 .warn{border-color:var(--warn);color:#ffd0d0}
+.item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.item .x{padding:2px 10px;color:var(--warn)}
+.ksum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.ksum b{display:block;font-size:22px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chips button{padding:5px 10px;font-size:13px;border-radius:999px}
+.sub{font-weight:700;color:var(--sub);margin-top:8px;font-size:13px}
 svg text{fill:var(--sub);font-size:10px}
 </style>
 </head>
@@ -81,15 +89,46 @@ svg text{fill:var(--sub);font-size:10px}
     <h2>今日の記録</h2>
     <label>体重 (kg)</label>
     <input id="w" type="number" inputmode="decimal" step="0.1" placeholder="例 68.4">
-    <label>食事（食べた分を記録するほど経験値が入る。抜くのは推奨しない）</label>
+    <label>食事（食べた分に印をつける。「食事」画面でカロリーを入れた食事には自動で印がつく）</label>
     <div class="chk" id="meals"></div>
     <label>食事の質</label>
     <div class="chk"><button id="veg">野菜を食べた</button><button id="pro">たんぱく質を意識した</button></div>
-    <label>運動（分）</label>
-    <input id="ex" type="number" inputmode="numeric" step="5" min="0" placeholder="0">
+    <div class="row" style="margin-top:12px"><div class="small grow" id="hsum"></div><button id="goFood">食事・運動を記録</button></div>
     <button class="main" id="save">記録する</button>
     <div class="small" id="gain" style="margin-top:8px"></div>
   </div>
+</section>
+
+<section id="v-food" class="view">
+  <div class="card"><h2>今日のカロリー</h2><div id="ksum"></div></div>
+  <div class="card">
+    <h2>食べたものを追加</h2>
+    <div class="chk" id="f-slots"></div>
+    <label>食べ物の名前（候補から選ぶと目安のカロリーが入る。候補にないものは自分で入力）</label>
+    <input id="f-name" type="text" list="foodlist" placeholder="例 ご飯 茶碗1杯（150g）" autocomplete="off">
+    <datalist id="foodlist"></datalist>
+    <div class="small" id="f-hint"></div>
+    <div class="row">
+      <div class="grow"><label>量（倍）</label><input id="f-qty" type="number" inputmode="decimal" step="0.5" min="0.1" value="1"></div>
+      <div class="grow"><label>カロリー (kcal)</label><input id="f-kcal" type="number" inputmode="numeric" min="0" placeholder="0"></div>
+    </div>
+    <div class="small" style="margin-top:8px">最近の食べ物（タップで入力欄に入る）</div>
+    <div class="chips" id="f-recent"></div>
+    <button class="main" id="f-add">追加する</button>
+  </div>
+  <div class="card"><h2>今日の食事</h2><div id="f-list"></div></div>
+  <div class="card">
+    <h2>運動を追加</h2>
+    <label>運動の種類</label><select id="e-type"></select>
+    <div class="row">
+      <div class="grow"><label>時間（分）</label><input id="e-min" type="number" inputmode="numeric" min="1" step="5" placeholder="30"></div>
+      <div class="grow"><label>消費カロリー (kcal)</label><input id="e-kcal" type="number" inputmode="numeric" min="0" placeholder="自動計算"></div>
+    </div>
+    <div class="small" id="e-hint"></div>
+    <button class="main" id="e-add">追加する</button>
+  </div>
+  <div class="card"><h2>今日の運動</h2><div id="e-list"></div></div>
+  <div class="card small">カロリーはすべて目安。食べ物の値は一般的な分量の概算で、市販品は商品の表示を優先してね。運動の消費カロリーは、運動の強さ（METs）×体重×時間から、安静にしていても使う分を引いて計算している。</div>
 </section>
 
 <section id="v-quest" class="view">
@@ -110,6 +149,9 @@ svg text{fill:var(--sub);font-size:10px}
     <label>相棒</label><div class="chk"><button id="t-girl">女の子</button><button id="t-boy">男の子</button></div>
     <label>音</label><div class="chk"><button id="o-bgm">BGM</button><button id="o-se">効果音</button></div>
     <label>相棒の名前</label><input id="s-name" type="text">
+    <label>身長 (cm)・年齢・性別（基礎代謝の目安を出すためだけに使う。空でもよい）</label>
+    <div class="row"><input id="s-h" type="number" inputmode="decimal" placeholder="身長"><input id="s-age" type="number" inputmode="numeric" placeholder="年齢"></div>
+    <div class="chk"><button id="x-f">女性</button><button id="x-m">男性</button></div>
     <label>開始体重 (kg)</label><input id="s-start" type="number" inputmode="decimal" step="0.1">
     <label>目標体重 (kg)</label><input id="s-goal" type="number" inputmode="decimal" step="0.1">
     <button class="main" id="s-save">保存</button>
@@ -128,6 +170,7 @@ svg text{fill:var(--sub);font-size:10px}
 </main>
 <nav>
   <button data-v="home" class="cur">ホーム</button>
+  <button data-v="food">食事</button>
   <button data-v="quest">冒険</button>
   <button data-v="log">記録</button>
   <button data-v="set">設定</button>
@@ -138,9 +181,10 @@ svg text{fill:var(--sub);font-size:10px}
 "use strict";
 // ---------- 保存 ----------
 const KEY = "dietquest.v1";
-const def = () => ({name:"ミナ", type:"girl", start:null, goal:null, snd:{bgm:true, se:true}, logs:{}});
+const def = () => ({name:"ミナ", type:"girl", start:null, goal:null, prof:{}, snd:{bgm:true, se:true}, logs:{}});
 let S = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || "{}"));
 S.snd = Object.assign({bgm:true, se:true}, S.snd);
+S.prof = S.prof || {};
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
 
@@ -152,16 +196,21 @@ const addDays = (k, n) => { const d = new Date(k+"T00:00:00"); d.setDate(d.getDa
 // ---------- ゲームのルール ----------
 const MEALS = ["朝食","昼食","夕食","間食"];
 // 1 日の基本経験値。体重の増減は一切評価しない。
+// 食事の印は、手動の印 または カロリー入りの食べ物があれば付く
+const mealsDone = l => MEALS.map((_, i) => !!((l.meals||[])[i] || (l.foods||[]).some(f => f.m === i)));
+const exMin = l => (l.ex||0) + (l.exs||[]).reduce((a, e) => a + (e.min||0), 0);
+const kIn  = l => (l.foods||[]).reduce((a, f) => a + (f.k||0), 0);
+const kOut = l => (l.exs||[]).reduce((a, e) => a + (e.k||0), 0);
 function dayBase(l){
   let x = 0;
   if (l.weight) x += 20;
-  x += (l.meals||[]).filter(Boolean).length * 10;
+  x += mealsDone(l).filter(Boolean).length * 10;
   if (l.veg) x += 10;
   if (l.pro) x += 10;
-  x += Math.min(Math.floor((l.ex||0)/10), 3) * 5;
+  x += Math.min(Math.floor(exMin(l)/10), 3) * 5;
   return x;
 }
-const isLogged = l => l && (l.weight || (l.meals||[]).some(Boolean) || l.veg || l.pro || l.ex);
+const isLogged = l => l && (l.weight || mealsDone(l).some(Boolean) || l.veg || l.pro || exMin(l) || (l.foods||[]).length);
 
 // 全履歴から経験値・連続日数を毎回再計算（編集しても矛盾しない）
 function calc(){
@@ -180,6 +229,30 @@ function calc(){
 const levelOf = xp => Math.floor(Math.sqrt(xp/40)) + 1;
 const xpForLevel = lv => (lv-1)*(lv-1)*40;
 
+// 食べ物の目安（kcal）。一般的な分量の概算。日本食品標準成分表をもとにした丸めた値で、商品ごとの表示とは異なる。
+const FOODS = [
+ ["ご飯 茶碗1杯（150g）",252],["ご飯 小盛（100g）",168],["ご飯 大盛（250g）",420],["おにぎり 1個",180],
+ ["食パン 6枚切り1枚",158],["ロールパン 1個",95],["うどん 1玉（ゆで）",210],["そば 1玉（ゆで）",224],["パスタ 乾麺100g",378],
+ ["卵 1個",78],["納豆 1パック",86],["豆腐（絹）半丁",84],["味噌汁 1杯",40],
+ ["鶏むね肉 皮なし100g",108],["鶏もも肉 皮つき100g",204],["ささみ 1本",54],["サラダチキン 1個",120],["鶏の唐揚げ 1個",110],
+ ["豚ロース 100g",248],["豚バラ 100g",386],["牛赤身 100g",180],["とんかつ 1枚",400],["餃子 1個",55],
+ ["焼き鮭 1切れ",130],["さばの塩焼き 1切れ",170],["刺身（マグロ赤身）5切れ",70],
+ ["サラダ 1皿",30],["ブロッコリー 1/4株",20],["ポテトサラダ 1皿",150],
+ ["バナナ 1本",86],["りんご 半個",86],["みかん 1個",37],["ヨーグルト 無糖100g",62],["牛乳 200ml",134],["コーヒー 無糖1杯",5],
+ ["カレーライス 1皿",700],["牛丼 並",650],["ラーメン 1杯",500],["ハンバーガー 1個",260],["ピザ 1切れ",250],["サンドイッチ 1個",250],
+ ["チョコレート 板の半分",139],["クッキー 1枚",48],["ケーキ（ショート）1切れ",350],["アイスクリーム 1個",190],["ポテトチップス 1袋",335],["せんべい 1枚",56],
+ ["ビール 350ml",140],["ハイボール 350ml",80],["チューハイ 350ml",150],["ワイン 1杯（120ml）",88],["日本酒 1合",196],
+ ["オレンジジュース 200ml",84],["スポーツドリンク 500ml",125],["コーラ 500ml",225],["プロテイン 1杯",110]
+].map(a => ({n:a[0], k:a[1]}));
+// 運動の強さ（METs）。身体活動の METs 表をもとにした概算。
+const EXERCISES = [
+ ["ウォーキング（ふつう）",3.0],["ウォーキング（速歩）",4.3],["ジョギング",7.0],["ランニング（時速8km）",8.3],
+ ["自転車（ゆっくり）",4.0],["自転車（ふつう）",6.0],["水泳（ゆっくり）",5.8],["ヨガ",2.5],["ストレッチ",2.3],
+ ["筋トレ（軽め〜ふつう）",3.5],["筋トレ（きつめ）",6.0],["ラジオ体操",4.0],["ダンス",5.0],["階段をのぼる",8.8],
+ ["掃除・家事",3.3],["犬の散歩",3.0],["ハイキング",6.0],["テニス",7.3],["バドミントン",4.5],["卓球",4.0]
+].map(a => ({n:a[0], m:a[1]}));
+const MET_COEF = 1.05; // kcal = 1.05 × (METs − 1) × 体重kg × 時間h
+
 const STAGES = ["はじまりの草原","小鳥の森","ひだまりの街道","霧の渓谷","星見の丘","砂時計の砂漠","氷の回廊","夜明けの城門","王都ルミナ","終わりなき空"];
 const STAGE_XP = 150; // 1 ステージあたり
 
@@ -190,6 +263,18 @@ const EVENTS = [
   {a:50, t:"ひみつの打ち明け話", s:"最初は旅の案内役のつもりだったの。でも今は、あなたの毎日を見るのが楽しみになってる。……変かな？"},
   {a:80, t:"約束の続き", s:"目標に届いても、届かなくても、この旅は続けようね。次の景色もあなたと見たいから。"}
 ];
+
+function latestWeight(){
+  const ks = Object.keys(S.logs).filter(k => S.logs[k].weight).sort();
+  return ks.length ? S.logs[ks[ks.length-1]].weight : null;
+}
+// 基礎代謝の目安（Mifflin-St Jeor 式）。身長・年齢・性別・体重がそろったときだけ出す。
+function bmr(){
+  const p = S.prof || {}, w = latestWeight();
+  if (!p.h || !p.age || !p.sex || !w) return null;
+  return Math.round(10*w + 6.25*p.h - 5*p.age + (p.sex === "m" ? 5 : -161));
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function affinity(c){ return c.days*5 + Math.min(c.best,30); }
 
@@ -261,8 +346,10 @@ function line(c){
   const t = S.logs[today()];
   const r = weeklyRate();
   if (r !== null && r > 1) return {m:"心配", s:"最近、減るペースがちょっと速いよ。体を壊したら元も子もないから、今日はしっかり食べてね。ご褒美はいつもの記録だけで十分だから。"};
+  const b = bmr();
+  if (b && t && (t.foods||[]).length >= 3 && kIn(t) > 0 && kIn(t) < b*0.7) return {m:"心配", s:"今日は食べた量がちょっと少なめかも。無理に減らさなくていいから、足りない分は何か食べようね。"};
   if (isLogged(t)){
-    if (t.meals && t.meals.filter(Boolean).length >= 3) return {m:"ごきげん", s:"今日はちゃんと食べてて偉いね。食べることも冒険の準備だよ。"};
+    if (mealsDone(t).filter(Boolean).length >= 3) return {m:"ごきげん", s:"今日はちゃんと食べてて偉いね。食べることも冒険の準備だよ。"};
     return {m:"にっこり", s:"記録ありがとう。夜にもう一度、食事を足しに来てくれてもいいからね。"};
   }
   if (c.days === 0) return {m:"はじめまして", s:"はじめまして。今日から一緒に旅をしよう。まずは体重と、今日食べたものを教えて？"};
@@ -271,11 +358,11 @@ function line(c){
 }
 
 // ---------- 画面 ----------
-let draft = null, lastSay = "";
+let draft = null, lastSay = "", xpMark = 0;
 function loadDraft(){
   const t = S.logs[today()] || {};
-  draft = {weight:t.weight||"", meals:(t.meals||[false,false,false,false]).slice(), veg:!!t.veg, pro:!!t.pro, ex:t.ex||""};
-  $("w").value = draft.weight; $("ex").value = draft.ex;
+  draft = {weight:t.weight||"", meals:(t.meals||[false,false,false,false]).slice(), veg:!!t.veg, pro:!!t.pro};
+  $("w").value = draft.weight;
 }
 function renderChecks(){
   $("meals").innerHTML = MEALS.map((m,i)=>`<button data-i="${i}" class="${draft.meals[i]?"on":""}">${m}</button>`).join("");
@@ -330,8 +417,62 @@ function render(){
   const got = EVENTS.filter(e => e.a <= a);
   $("events").innerHTML = got.length ? got.map(e=>`<div style="margin-bottom:10px"><b>${e.t}</b><div class="small" style="color:var(--fg)">${e.s}</div></div>`).join("") : '<span class="small">好感度 '+EVENTS[0].a+' で最初の思い出が開く。</span>';
 
-  renderChart(ws); renderHist();
+  renderChart(ws); renderHist(); renderFood();
 }
+
+// ---------- 食事・運動（カロリー） ----------
+function todayLog(){
+  const k = today();
+  if (!S.logs[k]) S.logs[k] = {weight:null, meals:[false,false,false,false], veg:false, pro:false, ex:0, foods:[], exs:[]};
+  const l = S.logs[k]; l.foods = l.foods||[]; l.exs = l.exs||[]; l.meals = l.meals||[false,false,false,false];
+  return l;
+}
+function defaultSlot(){ const h = new Date().getHours(); return h < 10 ? 0 : h < 15 ? 1 : h < 21 ? 2 : 3; }
+let foodSlot = defaultSlot();
+
+function renderFood(){
+  const l = S.logs[today()] || {foods:[], exs:[]};
+  const ki = kIn(l), ko = kOut(l), b = bmr();
+  $("ksum").innerHTML = `<div class="ksum"><div><b>${ki}</b><span class="small">摂取 kcal</span></div><div><b>${ko}</b><span class="small">運動 kcal</span></div><div><b>${ki-ko}</b><span class="small">差引 kcal</span></div></div>`+
+    `<div class="small" style="margin-top:8px">`+(b ? `基礎代謝の目安 約 ${b} kcal（じっとしていても使う分。参考値）` : `設定で身長・年齢・性別を入れると、基礎代謝の目安が出る。`)+`</div>`;
+  $("hsum").textContent = `今日 摂取 ${ki} kcal / 運動 ${ko} kcal`;
+
+  $("f-slots").innerHTML = MEALS.map((m,i)=>`<button data-s="${i}" class="${i===foodSlot?"on":""}">${m}</button>`).join("");
+  // 食事一覧（食事ごとに小計）
+  const foods = l.foods||[];
+  $("f-list").innerHTML = foods.length ? MEALS.map((m,i)=>{
+    const it = foods.map((f,j)=>({f,j})).filter(o=>o.f.m===i);
+    if (!it.length) return "";
+    return `<div class="sub">${m}　${it.reduce((a,o)=>a+o.f.k,0)} kcal</div>`+it.map(o=>`<div class="item"><span class="grow">${esc(o.f.n)}</span><span>${o.f.k} kcal</span><button class="x" data-del="f" data-i="${o.j}">削除</button></div>`).join("");
+  }).join("") : '<span class="small">まだ追加していない。</span>';
+  const ex = l.exs||[];
+  $("e-list").innerHTML = ex.length ? ex.map((e,j)=>`<div class="item"><span class="grow">${esc(e.n)}　${e.min} 分</span><span>${e.k} kcal</span><button class="x" data-del="e" data-i="${j}">削除</button></div>`).join("") : '<span class="small">まだ追加していない。</span>';
+
+  // 最近の食べ物（名前とカロリーの組を新しい順に重複なしで 8 件）
+  const seen = new Set(), rec = [];
+  Object.keys(S.logs).sort().reverse().forEach(k => (S.logs[k].foods||[]).slice().reverse().forEach(f => {
+    const key = f.n+"|"+f.k; if (!seen.has(key) && rec.length < 8){ seen.add(key); rec.push(f); }
+  }));
+  $("f-recent").innerHTML = rec.length ? rec.map((f,i)=>`<button data-r="${i}">${esc(f.n)} ${f.k}</button>`).join("") : '<span class="small">追加するとここに並ぶ。</span>';
+  window.__recent = rec;
+}
+
+function fillFood(){
+  const m = FOODS.find(f => f.n === $("f-name").value.trim());
+  const q = parseFloat($("f-qty").value) || 1;
+  $("f-hint").textContent = m ? `目安：${m.n} は 1 あたり ${m.k} kcal` : "";
+  if (m) $("f-kcal").value = Math.round(m.k * q);
+}
+function exWeight(){ return parseFloat($("w").value) || latestWeight() || null; }
+function fillExercise(){
+  const t = EXERCISES[$("e-type").value];
+  const min = parseFloat($("e-min").value), w = exWeight();
+  if (!t){ $("e-hint").textContent = "その他：消費カロリーを自分で入れてね。"; return; }
+  if (!w){ $("e-hint").textContent = "体重が未入力なので 60 kg で計算している（強さ METs "+t.m+"）。"; }
+  else $("e-hint").textContent = "体重 "+w+" kg、強さ METs "+t.m+" で計算（安静時の分は引いてある）。";
+  if (min > 0) $("e-kcal").value = Math.round(MET_COEF * (t.m - 1) * (w || 60) * min / 60);
+}
+
 
 function renderChart(ws){
   const pts = ws.slice(-30).map(k=>({k, w:S.logs[k].weight}));
@@ -350,7 +491,7 @@ function renderHist(){
   const ks = Object.keys(S.logs).filter(k=>isLogged(S.logs[k])).sort().reverse().slice(0,30);
   $("hist").innerHTML = ks.length ? ks.map(k=>{
     const l = S.logs[k];
-    return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${k.slice(5)}</span><span>${l.weight?l.weight+" kg":"-"}</span><span class="small" style="width:90px;text-align:right">+${dayBase(l)} XP</span></div>`;
+    return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${k.slice(5)}</span><span>${l.weight?l.weight+" kg":"-"}</span><span class="small" style="width:110px;text-align:right">${kIn(l)?kIn(l)+" kcal":""}</span><span class="small" style="width:70px;text-align:right">+${dayBase(l)} XP</span></div>`;
   }).join("") : '<span class="small">まだ記録がない。</span>';
 }
 
@@ -368,6 +509,40 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button,.view").forEach(e => e.classList.remove("cur"));
   b.classList.add("cur"); $("v-"+b.dataset.v).classList.add("cur"); window.scrollTo(0,0);
 });
+$("goFood").onclick = () => document.querySelector('nav button[data-v="food"]').click();
+$("f-slots").onclick = e => { const s = e.target.dataset.s; if (s === undefined) return; foodSlot = +s; Sound.se("tap"); renderFood(); };
+$("f-name").oninput = fillFood; $("f-qty").oninput = fillFood;
+$("f-recent").onclick = e => {
+  const i = e.target.dataset.r; if (i === undefined) return;
+  const f = window.__recent[i]; $("f-name").value = f.n; $("f-qty").value = 1; $("f-kcal").value = f.k; $("f-hint").textContent = ""; Sound.se("tap");
+};
+$("f-add").onclick = () => {
+  let n = $("f-name").value.trim(); const k = parseFloat($("f-kcal").value), q = parseFloat($("f-qty").value) || 1;
+  if (!n){ alert("食べ物の名前を入れてね。"); return; }
+  if (!(k >= 0 && k <= 5000)){ alert("カロリーは 0〜5000 kcal の範囲で入れてね。"); return; }
+  if (q !== 1 && FOODS.some(f => f.n === n)) n += " ×" + q;
+  const l = todayLog(); l.foods.push({m: foodSlot, n, k: Math.round(k)});
+  l.meals[foodSlot] = true; draft.meals[foodSlot] = true;
+  save(); renderChecks(); render();
+  $("f-name").value = ""; $("f-kcal").value = ""; $("f-qty").value = 1; $("f-hint").textContent = "";
+  Sound.se("on");
+};
+$("e-type").onchange = fillExercise; $("e-min").oninput = fillExercise;
+$("e-add").onclick = () => {
+  const t = EXERCISES[$("e-type").value], min = parseFloat($("e-min").value), k = parseFloat($("e-kcal").value);
+  if (!(min > 0 && min <= 600)){ alert("時間は 1〜600 分の範囲で入れてね。"); return; }
+  if (!(k >= 0 && k <= 5000)){ alert("消費カロリーを入れてね（種類を選ぶと自動で入る）。"); return; }
+  const l = todayLog(); l.exs.push({n: t ? t.n : "その他の運動", min: Math.round(min), k: Math.round(k)});
+  save(); render(); $("e-min").value = ""; $("e-kcal").value = "";
+  Sound.se("xp");
+};
+// 削除（食事・運動の一覧）
+document.addEventListener("click", e => {
+  const d = e.target.dataset && e.target.dataset.del; if (!d) return;
+  const l = todayLog(); l[d === "f" ? "foods" : "exs"].splice(+e.target.dataset.i, 1);
+  save(); render(); Sound.se("off");
+});
+
 $("meals").onclick = e => { const i = e.target.dataset.i; if (i===undefined) return; draft.meals[i] = !draft.meals[i]; Sound.se(draft.meals[i]?"on":"off"); renderChecks(); };
 $("veg").onclick = () => { draft.veg = !draft.veg; Sound.se(draft.veg?"on":"off"); renderChecks(); };
 $("pro").onclick = () => { draft.pro = !draft.pro; Sound.se(draft.pro?"on":"off"); renderChecks(); };
@@ -383,14 +558,14 @@ $("o-bgm").onclick = () => { S.snd.bgm = !S.snd.bgm; save(); markSnd(); };
 $("o-se").onclick = () => { S.snd.se = !S.snd.se; save(); markSnd(); Sound.se("on"); };
 
 $("save").onclick = () => {
-  const w = parseFloat($("w").value), ex = parseInt($("ex").value,10);
+  const w = parseFloat($("w").value);
   // 体重は常識的な範囲だけ受け付ける（入力ミス対策）
   if ($("w").value && !(w >= 20 && w <= 300)) { alert("体重は 20〜300 kg の範囲で入れてね。"); return; }
-  const before = calc().xp, lvB = levelOf(before), stB = Math.floor(before / STAGE_XP);
-  S.logs[today()] = {weight: w||null, meals: draft.meals, veg: draft.veg, pro: draft.pro, ex: ex||0};
+  const before = xpMark, lvB = levelOf(before), stB = Math.floor(before / STAGE_XP);
+  const tl = todayLog(); tl.weight = w || null; tl.meals = draft.meals.slice(); tl.veg = draft.veg; tl.pro = draft.pro;
   if (S.start === null && w) { S.start = w; }
   save(); render();
-  const after = calc().xp;
+  const after = calc().xp; xpMark = after;
   $("gain").textContent = "記録した。+" + (after - before) + " XP";
   document.dispatchEvent(new CustomEvent("charcheer"));
   Sound.se("save");
@@ -402,6 +577,10 @@ $("save").onclick = () => {
 // 相棒のタイプ選択（保存ボタンで確定。名前が初期値のままならタイプに合わせて変える）
 let pickType = null;
 function markType(){ $("t-girl").className = pickType==="girl"?"on":""; $("t-boy").className = pickType==="boy"?"on":""; }
+let pickSex = null;
+function markSex(){ $("x-f").className = pickSex==="f"?"on":""; $("x-m").className = pickSex==="m"?"on":""; }
+$("x-f").onclick = () => { pickSex = pickSex==="f" ? null : "f"; markSex(); };
+$("x-m").onclick = () => { pickSex = pickSex==="m" ? null : "m"; markSex(); };
 $("t-girl").onclick = () => { pickType = "girl"; markType(); };
 $("t-boy").onclick = () => { pickType = "boy"; markType(); };
 $("s-save").onclick = () => {
@@ -409,6 +588,7 @@ $("s-save").onclick = () => {
   if (pickType && pickType !== S.type && (!nm || nm === "ミナ" || nm === "ハル")) S.name = pickType === "boy" ? "ハル" : "ミナ";
   else S.name = nm || (pickType === "boy" ? "ハル" : "ミナ");
   S.type = pickType || S.type;
+  S.prof = {h: parseFloat($("s-h").value) || null, age: parseInt($("s-age").value,10) || null, sex: pickSex};
   S.start = parseFloat($("s-start").value) || null;
   S.goal = parseFloat($("s-goal").value) || null;
   save(); render(); alert("保存した。");
@@ -429,7 +609,10 @@ $("file").onchange = async e => {
 
 function init(){
   markSnd(); pickType = S.type; markType(); $("s-name").value = S.name; $("s-start").value = S.start||""; $("s-goal").value = S.goal||"";
-  loadDraft(); renderChecks(); render();
+  $("s-h").value = S.prof.h||""; $("s-age").value = S.prof.age||""; pickSex = S.prof.sex||null; markSex();
+  $("e-type").innerHTML = EXERCISES.map((e,i)=>`<option value="${i}">${e.n}</option>`).join("") + '<option value="x">その他（手入力）</option>';
+  $("foodlist").innerHTML = FOODS.map(f=>`<option value="${esc(f.n)}">${f.k} kcal</option>`).join("");
+  loadDraft(); xpMark = calc().xp; renderChecks(); render(); fillExercise();
 }
 init();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
