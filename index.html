@@ -20,8 +20,9 @@ main{max-width:520px;margin:0 auto;padding:16px}
 h2{font-size:15px;margin:0 0 8px;color:var(--sub);font-weight:600;letter-spacing:.05em}
 .row{display:flex;gap:10px;align-items:center}
 .grow{flex:1}
-.avatar{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:28px;font-weight:700;
-  background:linear-gradient(135deg,var(--pink),var(--acc));color:#1b1631}
+.avatar{width:104px;height:104px;border-radius:50%;flex:none;overflow:hidden;border:2px solid var(--pink);
+  background:linear-gradient(160deg,#3b2f72,#6a4a9c)}
+.avatar svg{display:block;width:100%;height:100%}
 .bubble{background:#1b1631;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px}
 .bar{height:10px;border-radius:5px;background:#1b1631;overflow:hidden}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--pink))}
@@ -54,7 +55,7 @@ svg text{fill:var(--sub);font-size:10px}
 <section id="v-home" class="view cur">
   <div class="card">
     <div class="row">
-      <div class="avatar" id="av">ミ</div>
+      <div class="avatar" id="av"></div>
       <div class="grow">
         <div><b id="cname">ミナ</b> <span class="small" id="mood"></span></div>
         <div class="small">好感度 <span id="aff"></span></div>
@@ -100,6 +101,7 @@ svg text{fill:var(--sub);font-size:10px}
 <section id="v-set" class="view">
   <div class="card">
     <h2>設定</h2>
+    <label>相棒</label><div class="chk"><button id="t-girl">女の子</button><button id="t-boy">男の子</button></div>
     <label>相棒の名前</label><input id="s-name" type="text">
     <label>開始体重 (kg)</label><input id="s-start" type="number" inputmode="decimal" step="0.1">
     <label>目標体重 (kg)</label><input id="s-goal" type="number" inputmode="decimal" step="0.1">
@@ -128,7 +130,7 @@ svg text{fill:var(--sub);font-size:10px}
 "use strict";
 // ---------- 保存 ----------
 const KEY = "dietquest.v1";
-const def = () => ({name:"ミナ", start:null, goal:null, logs:{}});
+const def = () => ({name:"ミナ", type:"girl", start:null, goal:null, logs:{}});
 let S = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || "{}"));
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
@@ -196,6 +198,55 @@ function weeklyRate(){
   return rate;
 }
 
+
+// 相棒の絵（SVG）。表情は kind で切り替える
+function avatarSVG(kind, type){
+  const boy = type === "boy";
+  const hair = boy ? "#2f4a7a" : "#6d47a8", hairBack = boy ? "#243a63" : "#5b3a8c";
+  const ink = "#2a1a4a";
+  let eyes, brows, mouth, extra = "";
+  const open = (cx,ry) => `<ellipse cx="${cx}" cy="106" rx="9" ry="${ry}" fill="${ink}"/><ellipse cx="${cx}" cy="108" rx="6.5" ry="${ry-3}" fill="${boy ? "#5ec8e5" : "#ff7eb6"}"/><circle cx="${cx+3}" cy="${106-ry/2}" r="3" fill="#fff"/><circle cx="${cx-3}" cy="${106+ry/2-1}" r="1.5" fill="#fff"/>`;
+  const happy = cx => `<path d="M${cx-9} 109 Q${cx} 96 ${cx+9} 109" stroke="${ink}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  if (kind === "happy"){
+    eyes = happy(80)+happy(120);
+    brows = `<path d="M70 90 Q80 86 89 90 M111 90 Q120 86 130 90" stroke="${hair}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    mouth = `<path d="M90 124 Q100 140 110 124 Z" fill="#c2415d" stroke="#c2415d" stroke-width="2" stroke-linejoin="round"/>`;
+  } else if (kind === "worry"){
+    eyes = open(80,11)+open(120,11);
+    brows = `<path d="M71 92 L89 86 M111 86 L129 92" stroke="${hair}" stroke-width="2.5" stroke-linecap="round"/>`;
+    mouth = `<path d="M92 131 Q100 125 108 131" stroke="#c2415d" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    extra = `<path d="M142 78 q5 9 0 13 q-5 -4 0 -13z" fill="#9fd8ff"/>`;
+  } else if (kind === "sad"){
+    eyes = open(80,10)+open(120,10);
+    brows = `<path d="M71 90 L89 85 M111 85 L129 90" stroke="${hair}" stroke-width="2.5" stroke-linecap="round"/>`;
+    mouth = `<path d="M93 131 Q100 127 107 131" stroke="#c2415d" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    extra = `<path d="M70 118 q-3 8 0 11 q3 -3 0 -11z" fill="#9fd8ff"/>`;
+  } else { // smile
+    eyes = open(80,12)+open(120,12);
+    brows = `<path d="M70 91 Q80 86 89 90 M111 90 Q120 86 130 91" stroke="${hair}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    mouth = `<path d="M91 125 Q100 134 109 125" stroke="#c2415d" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+  }
+  return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="相棒">
+  ${boy
+   ? `<path d="M52 96 Q50 36 100 30 Q150 36 148 96 L140 110 L60 110 Z" fill="${hairBack}"/>
+  <path d="M34 200 Q40 156 100 150 Q160 156 166 200 Z" fill="#2b2f4a"/><path d="M84 152 L100 176 L116 152 Z" fill="#f4efff"/>`
+   : `<path d="M38 96 Q36 40 100 30 Q164 40 162 96 L164 178 Q150 190 138 176 L138 110 L62 110 L62 176 Q50 190 36 178 Z" fill="${hairBack}"/>
+  <path d="M40 200 Q46 158 100 152 Q154 158 160 200 Z" fill="#f4efff"/>
+  <path d="M78 156 Q100 176 122 156" stroke="#ffb86b" stroke-width="3" fill="none"/>`}
+  <rect x="90" y="132" width="20" height="26" rx="6" fill="#ffd9c4"/>
+  <ellipse cx="100" cy="102" rx="44" ry="48" fill="#ffe6d6"/>
+  ${boy
+   ? `<path d="M54 96 Q48 40 100 38 Q152 40 146 96 Q140 66 118 62 Q96 76 80 62 Q60 68 54 96 Z" fill="${hair}"/>`
+   : `<path d="M54 98 Q50 44 100 40 Q150 44 146 98 Q134 74 114 70 Q106 84 98 70 Q72 74 54 98 Z" fill="${hair}"/>
+  <path d="M98 40 Q92 22 108 18 Q104 30 112 40 Z" fill="${hair}"/>`}
+  <ellipse cx="68" cy="121" rx="8" ry="5" fill="#ff9fb8" opacity=".55"/><ellipse cx="132" cy="121" rx="8" ry="5" fill="#ff9fb8" opacity=".55"/>
+  ${brows}${eyes}${mouth}${extra}
+  ${boy ? `<path d="M96 158 L100 186 L104 158 Z" fill="#ffb86b"/>` : `<path d="M96 160 L84 170 L88 182 L100 170 L112 182 L116 170 L104 160 Z" fill="#ff7eb6"/><circle cx="100" cy="165" r="4" fill="#ffb86b"/>
+  <path d="M150 62 l4 8 9 1 -7 6 2 9 -8 -5 -8 5 2 -9 -7 -6 9 -1z" fill="#ffb86b" transform="translate(-4 -14) scale(.8)"/>`}
+</svg>`;
+}
+const MOOD_FACE = {"ごきげん":"happy","心配":"worry","さみしい":"sad"};
+
 // 相棒のセリフ
 function line(c){
   const t = S.logs[today()];
@@ -225,7 +276,7 @@ function renderChecks(){
 function render(){
   const c = calc(), lv = levelOf(c.xp);
   const a = affinity(c), ln = line(c);
-  $("cname").textContent = S.name; $("av").textContent = S.name.slice(0,1);
+  $("cname").textContent = S.name; $("av").innerHTML = avatarSVG(MOOD_FACE[ln.m] || "smile", S.type);
   $("mood").textContent = "（"+ln.m+"）"; $("say").textContent = ln.s;
   const nextEv = EVENTS.find(e => e.a > a);
   $("aff").textContent = a + (nextEv ? " / 次の思い出 "+nextEv.a : "");
@@ -312,8 +363,16 @@ $("save").onclick = () => {
   $("gain").textContent = "記録した。+" + (calc().xp - before) + " XP";
 };
 
+// 相棒のタイプ選択（保存ボタンで確定。名前が初期値のままならタイプに合わせて変える）
+let pickType = null;
+function markType(){ $("t-girl").className = pickType==="girl"?"on":""; $("t-boy").className = pickType==="boy"?"on":""; }
+$("t-girl").onclick = () => { pickType = "girl"; markType(); };
+$("t-boy").onclick = () => { pickType = "boy"; markType(); };
 $("s-save").onclick = () => {
-  S.name = $("s-name").value.trim() || "ミナ";
+  const nm = $("s-name").value.trim();
+  if (pickType && pickType !== S.type && (!nm || nm === "ミナ" || nm === "ハル")) S.name = pickType === "boy" ? "ハル" : "ミナ";
+  else S.name = nm || (pickType === "boy" ? "ハル" : "ミナ");
+  S.type = pickType || S.type;
   S.start = parseFloat($("s-start").value) || null;
   S.goal = parseFloat($("s-goal").value) || null;
   save(); render(); alert("保存した。");
@@ -333,7 +392,7 @@ $("file").onchange = async e => {
 };
 
 function init(){
-  $("s-name").value = S.name; $("s-start").value = S.start||""; $("s-goal").value = S.goal||"";
+  pickType = S.type; markType(); $("s-name").value = S.name; $("s-start").value = S.start||""; $("s-goal").value = S.goal||"";
   loadDraft(); renderChecks(); render();
 }
 init();
