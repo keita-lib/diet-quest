@@ -1,0 +1,11 @@
+{
+  "name": "diet-quest",
+  "private": true,
+  "scripts": {
+    "build": "esbuild char3d.src.js --bundle --minify --format=esm --outfile=char3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

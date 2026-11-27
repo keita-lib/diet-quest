@@ -1,6 +1,6 @@
 // オフラインでも開けるように、静的ファイルをキャッシュする
-const C = "dietquest-v1";
-const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
+const C = "dietquest-v2";
+const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "audio.js", "char3d.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES))));
 self.addEventListener("activate", e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))

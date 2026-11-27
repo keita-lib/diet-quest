@@ -23,6 +23,11 @@ h2{font-size:15px;margin:0 0 8px;color:var(--sub);font-weight:600;letter-spacing
 .avatar{width:104px;height:104px;border-radius:50%;flex:none;overflow:hidden;border:2px solid var(--pink);
   background:linear-gradient(160deg,#3b2f72,#6a4a9c)}
 .avatar svg{display:block;width:100%;height:100%}
+.stage{position:relative;height:270px;margin-bottom:10px;border-radius:12px;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 85%,#5a4a9a 0%,#3b2f72 45%,#2a2352 100%)}
+.stage.g3 .avatar{display:none}
+.sndbtn{position:absolute;top:8px;right:8px;padding:4px 10px;font-size:12px;border-radius:999px;background:#1b1631cc;color:var(--sub);z-index:2}
+.sndbtn.on{color:var(--acc);border-color:var(--acc)}
 .bubble{background:#1b1631;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:15px}
 .bar{height:10px;border-radius:5px;background:#1b1631;overflow:hidden}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--pink))}
@@ -54,8 +59,9 @@ svg text{fill:var(--sub);font-size:10px}
 
 <section id="v-home" class="view cur">
   <div class="card">
+    <div class="stage" id="stage"><div class="avatar" id="av"></div>
+      <button id="bgmbtn" class="sndbtn" aria-label="BGM の切り替え">BGM</button></div>
     <div class="row">
-      <div class="avatar" id="av"></div>
       <div class="grow">
         <div><b id="cname">ミナ</b> <span class="small" id="mood"></span></div>
         <div class="small">好感度 <span id="aff"></span></div>
@@ -102,6 +108,7 @@ svg text{fill:var(--sub);font-size:10px}
   <div class="card">
     <h2>設定</h2>
     <label>相棒</label><div class="chk"><button id="t-girl">女の子</button><button id="t-boy">男の子</button></div>
+    <label>音</label><div class="chk"><button id="o-bgm">BGM</button><button id="o-se">効果音</button></div>
     <label>相棒の名前</label><input id="s-name" type="text">
     <label>開始体重 (kg)</label><input id="s-start" type="number" inputmode="decimal" step="0.1">
     <label>目標体重 (kg)</label><input id="s-goal" type="number" inputmode="decimal" step="0.1">
@@ -126,12 +133,14 @@ svg text{fill:var(--sub);font-size:10px}
   <button data-v="set">設定</button>
 </nav>
 
+<script src="audio.js"></script>
 <script>
 "use strict";
 // ---------- 保存 ----------
 const KEY = "dietquest.v1";
-const def = () => ({name:"ミナ", type:"girl", start:null, goal:null, logs:{}});
+const def = () => ({name:"ミナ", type:"girl", start:null, goal:null, snd:{bgm:true, se:true}, logs:{}});
 let S = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || "{}"));
+S.snd = Object.assign({bgm:true, se:true}, S.snd);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
 
@@ -262,7 +271,7 @@ function line(c){
 }
 
 // ---------- 画面 ----------
-let draft = null;
+let draft = null, lastSay = "";
 function loadDraft(){
   const t = S.logs[today()] || {};
   draft = {weight:t.weight||"", meals:(t.meals||[false,false,false,false]).slice(), veg:!!t.veg, pro:!!t.pro, ex:t.ex||""};
@@ -277,7 +286,9 @@ function render(){
   const c = calc(), lv = levelOf(c.xp);
   const a = affinity(c), ln = line(c);
   $("cname").textContent = S.name; $("av").innerHTML = avatarSVG(MOOD_FACE[ln.m] || "smile", S.type);
-  $("mood").textContent = "（"+ln.m+"）"; $("say").textContent = ln.s;
+  $("mood").textContent = "（"+ln.m+"）"; $("say").textContent = lastSay = ln.s;
+  window.charState = {type: S.type, face: MOOD_FACE[ln.m] || "smile"};
+  document.dispatchEvent(new CustomEvent("charstate"));
   const nextEv = EVENTS.find(e => e.a > a);
   $("aff").textContent = a + (nextEv ? " / 次の思い出 "+nextEv.a : "");
   $("affbar").style.width = (nextEv ? Math.min(100, a/nextEv.a*100) : 100)+"%";
@@ -344,23 +355,48 @@ function renderHist(){
 }
 
 // ---------- 操作 ----------
+// 最初のタップで音を解禁（iOS の制限）。以降の操作に効果音を付ける。
+document.addEventListener("pointerdown", () => Sound.unlock(), {once:true});
+document.addEventListener("chartap", () => {
+  const L = ["えへへ、くすぐったいよ。","ちゃんと見てるよ。今日もえらいね。","記録したら教えてね。待ってるから。","びっくりした。……でも、嫌じゃないよ。"];
+  $("say").textContent = L[Math.floor(Math.random()*L.length)];
+  Sound.se("chime");
+  clearTimeout(window.__sayT); window.__sayT = setTimeout(() => { $("say").textContent = lastSay; }, 3500);
+});
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  Sound.se("tap");
   document.querySelectorAll("nav button,.view").forEach(e => e.classList.remove("cur"));
   b.classList.add("cur"); $("v-"+b.dataset.v).classList.add("cur"); window.scrollTo(0,0);
 });
-$("meals").onclick = e => { const i = e.target.dataset.i; if (i===undefined) return; draft.meals[i] = !draft.meals[i]; renderChecks(); };
-$("veg").onclick = () => { draft.veg = !draft.veg; renderChecks(); };
-$("pro").onclick = () => { draft.pro = !draft.pro; renderChecks(); };
+$("meals").onclick = e => { const i = e.target.dataset.i; if (i===undefined) return; draft.meals[i] = !draft.meals[i]; Sound.se(draft.meals[i]?"on":"off"); renderChecks(); };
+$("veg").onclick = () => { draft.veg = !draft.veg; Sound.se(draft.veg?"on":"off"); renderChecks(); };
+$("pro").onclick = () => { draft.pro = !draft.pro; Sound.se(draft.pro?"on":"off"); renderChecks(); };
+
+// 音の設定（ホームの BGM ボタンと設定画面で共通）
+function markSnd(){
+  $("bgmbtn").className = "sndbtn" + (S.snd.bgm ? " on" : ""); $("bgmbtn").textContent = S.snd.bgm ? "BGM ON" : "BGM OFF";
+  $("o-bgm").className = S.snd.bgm ? "on" : ""; $("o-se").className = S.snd.se ? "on" : "";
+  Sound.set(S.snd);
+}
+$("bgmbtn").onclick = () => { S.snd.bgm = !S.snd.bgm; save(); markSnd(); };
+$("o-bgm").onclick = () => { S.snd.bgm = !S.snd.bgm; save(); markSnd(); };
+$("o-se").onclick = () => { S.snd.se = !S.snd.se; save(); markSnd(); Sound.se("on"); };
 
 $("save").onclick = () => {
   const w = parseFloat($("w").value), ex = parseInt($("ex").value,10);
   // 体重は常識的な範囲だけ受け付ける（入力ミス対策）
   if ($("w").value && !(w >= 20 && w <= 300)) { alert("体重は 20〜300 kg の範囲で入れてね。"); return; }
-  const before = calc().xp;
+  const before = calc().xp, lvB = levelOf(before), stB = Math.floor(before / STAGE_XP);
   S.logs[today()] = {weight: w||null, meals: draft.meals, veg: draft.veg, pro: draft.pro, ex: ex||0};
   if (S.start === null && w) { S.start = w; }
   save(); render();
-  $("gain").textContent = "記録した。+" + (calc().xp - before) + " XP";
+  const after = calc().xp;
+  $("gain").textContent = "記録した。+" + (after - before) + " XP";
+  document.dispatchEvent(new CustomEvent("charcheer"));
+  Sound.se("save");
+  if (Math.floor(after / STAGE_XP) > stB){ setTimeout(() => Sound.se("stage"), 450); $("gain").textContent += "　ステージクリア。"; }
+  else if (levelOf(after) > lvB){ setTimeout(() => Sound.se("levelup"), 450); $("gain").textContent += "　レベルアップ。"; }
+  else if (after > before) setTimeout(() => Sound.se("xp"), 450);
 };
 
 // 相棒のタイプ選択（保存ボタンで確定。名前が初期値のままならタイプに合わせて変える）
@@ -392,11 +428,12 @@ $("file").onchange = async e => {
 };
 
 function init(){
-  pickType = S.type; markType(); $("s-name").value = S.name; $("s-start").value = S.start||""; $("s-goal").value = S.goal||"";
+  markSnd(); pickType = S.type; markType(); $("s-name").value = S.name; $("s-start").value = S.start||""; $("s-goal").value = S.goal||"";
   loadDraft(); renderChecks(); render();
 }
 init();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
+<script type="module" src="char3d.js"></script>
 </body>
 </html>
