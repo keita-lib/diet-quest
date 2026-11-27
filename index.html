@@ -58,6 +58,20 @@ nav button.cur{color:var(--acc);font-weight:700}
 .ksum b{display:block;font-size:22px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .chips button{padding:5px 10px;font-size:13px;border-radius:999px}
+.overlay{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end}
+.overlay[hidden]{display:none}
+.overlay.story{pointer-events:none}
+.overlay.full{align-items:flex-start;justify-content:center;background:rgba(10,6,25,.94);overflow:auto}
+.sheet{pointer-events:auto;width:100%;max-width:520px;margin:0 auto;background:#241d44;border-top:2px solid var(--pink);border-radius:18px 18px 0 0;
+  padding:14px 16px calc(16px + env(safe-area-inset-bottom));min-height:30vh;box-shadow:0 -8px 30px #0008}
+.dlg{font-size:17px;line-height:1.8;min-height:5.4em;margin:10px 0}
+#st-choices button{display:block;width:100%;margin-top:8px;text-align:left}
+.res{max-height:240px;overflow:auto;margin:4px 0}
+.res button{display:flex;width:100%;justify-content:space-between;gap:8px;text-align:left;margin-top:4px;padding:8px 10px;font-size:14px}
+.res span{color:var(--acc);white-space:nowrap}
+#ob-err{color:var(--warn);min-height:1.4em}
+.cos button{display:block;width:100%;text-align:left;margin-top:6px}
+.cos button:disabled{opacity:.45}
 .sub{font-weight:700;color:var(--sub);margin-top:8px;font-size:13px}
 svg text{fill:var(--sub);font-size:10px}
 </style>
@@ -77,6 +91,7 @@ svg text{fill:var(--sub);font-size:10px}
       </div>
     </div>
     <div class="bubble" id="say" style="margin-top:10px"></div>
+    <button class="main" id="storybtn" style="display:none"></button>
   </div>
 
   <div class="card">
@@ -105,11 +120,11 @@ svg text{fill:var(--sub);font-size:10px}
     <h2>食べたものを追加</h2>
     <div class="chk" id="f-slots"></div>
     <label>食べ物の名前（候補から選ぶと目安のカロリーが入る。候補にないものは自分で入力）</label>
-    <input id="f-name" type="text" list="foodlist" placeholder="例 ご飯 茶碗1杯（150g）" autocomplete="off">
-    <datalist id="foodlist"></datalist>
+    <input id="f-name" type="text" placeholder="例 ご飯、鶏むね、バナナ" autocomplete="off">
+    <div class="res" id="f-res"></div>
     <div class="small" id="f-hint"></div>
     <div class="row">
-      <div class="grow"><label>量（倍）</label><input id="f-qty" type="number" inputmode="decimal" step="0.5" min="0.1" value="1"></div>
+      <div class="grow"><label id="f-qlabel">量（倍）</label><input id="f-qty" type="number" inputmode="decimal" step="0.5" min="0.1" value="1"></div>
       <div class="grow"><label>カロリー (kcal)</label><input id="f-kcal" type="number" inputmode="numeric" min="0" placeholder="0"></div>
     </div>
     <div class="small" style="margin-top:8px">最近の食べ物（タップで入力欄に入る）</div>
@@ -128,17 +143,20 @@ svg text{fill:var(--sub);font-size:10px}
     <button class="main" id="e-add">追加する</button>
   </div>
   <div class="card"><h2>今日の運動</h2><div id="e-list"></div></div>
-  <div class="card small">カロリーはすべて目安。食べ物の値は一般的な分量の概算で、市販品は商品の表示を優先してね。運動の消費カロリーは、運動の強さ（METs）×体重×時間から、安静にしていても使う分を引いて計算している。</div>
+  <div class="card small">カロリーはすべて目安。市販品は商品の表示を優先してね。検索結果は、文部科学省「日本食品標準成分表（八訂）増補2023年」の 100g あたりの値を加工して使っている。「よく食べるもの」の分量は概算。運動の消費カロリーは、運動の強さ（METs）×体重×時間から、安静にしていても使う分を引いて計算している。</div>
 </section>
 
 <section id="v-quest" class="view">
   <div class="card"><h2>冒険の進み具合</h2><div id="stages"></div></div>
   <div class="card"><h2>体重の壁（ボス）</h2><div id="boss"></div></div>
   <div class="card"><h2>称号</h2><div id="badges"></div></div>
-  <div class="card"><h2>思い出</h2><div id="events"></div></div>
+  <div class="card"><h2>衣装</h2><div class="cos" id="costumes"></div></div>
+  <div class="card"><h2>思い出（タップでもう一度見る）</h2><div id="events"></div></div>
 </section>
 
 <section id="v-log" class="view">
+  <div class="card"><h2>この 7 日</h2><div id="week"></div></div>
+  <div class="card"><h2>摂取カロリー（7 日）</h2><div id="kchart"></div></div>
   <div class="card"><h2>体重の推移</h2><div id="chart"></div></div>
   <div class="card"><h2>履歴</h2><div id="hist"></div></div>
 </section>
@@ -164,10 +182,33 @@ svg text{fill:var(--sub);font-size:10px}
     </div>
     <input id="file" type="file" accept="application/json" hidden>
   </div>
+  <div class="card small"><a href="legal.html" style="color:var(--acc)">プライバシー・利用規約・出典</a></div>
   <div class="card small">体重の減少そのものには経験値は入らない。記録する行動だけが報酬。週に体重の 1% を超えるペースで減ると、相棒が止めに入る。体調に不安がある場合は医療機関に相談すること。</div>
 </section>
 
 </main>
+<div id="story" class="overlay story" hidden>
+  <div class="sheet" id="st-sheet">
+    <div class="row"><b id="st-name"></b><span class="small grow" id="st-title"></span><button id="st-close">あとで</button></div>
+    <div class="dlg" id="st-text"></div>
+    <div id="st-choices"></div>
+    <div class="small" style="text-align:right">タップで進む</div>
+  </div>
+</div>
+<div id="onb" class="overlay full" hidden><div class="card" style="max-width:480px;width:94%;margin:16px auto">
+  <h2>はじめの設定</h2>
+  <div class="small">あとから設定画面で変えられる。体重や身長などは、この端末の中にだけ保存される。</div>
+  <label>相棒</label><div class="chk"><button id="ob-g" class="on">女の子</button><button id="ob-b">男の子</button></div>
+  <label>相棒の名前</label><input id="ob-name" type="text" placeholder="ミナ">
+  <label>身長 (cm)（任意。安全な目標体重のチェックと基礎代謝の目安に使う）</label><input id="ob-h" type="number" inputmode="decimal">
+  <label>年齢（任意）</label><input id="ob-age" type="number" inputmode="numeric">
+  <label>性別（任意）</label><div class="chk"><button id="ob-f">女性</button><button id="ob-m">男性</button></div>
+  <label>今の体重 (kg)</label><input id="ob-start" type="number" inputmode="decimal" step="0.1">
+  <label>目標体重 (kg)</label><input id="ob-goal" type="number" inputmode="decimal" step="0.1">
+  <div class="small" id="ob-err"></div>
+  <button class="main" id="ob-go">旅をはじめる</button>
+  <div class="small" style="margin-top:8px"><a href="legal.html" style="color:var(--acc)">プライバシー・利用規約</a></div>
+</div></div>
 <nav>
   <button data-v="home" class="cur">ホーム</button>
   <button data-v="food">食事</button>
@@ -177,14 +218,16 @@ svg text{fill:var(--sub);font-size:10px}
 </nav>
 
 <script src="audio.js"></script>
+<script src="story.js"></script>
 <script>
 "use strict";
 // ---------- 保存 ----------
 const KEY = "dietquest.v1";
-const def = () => ({name:"ミナ", type:"girl", start:null, goal:null, prof:{}, snd:{bgm:true, se:true}, logs:{}});
+const def = () => ({name:"ミナ", type:"girl", start:null, goal:null, prof:{}, snd:{bgm:true, se:true}, story:{seen:{}, bonus:0}, costume:0, onboarded:false, logs:{}});
 let S = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || "{}"));
 S.snd = Object.assign({bgm:true, se:true}, S.snd);
 S.prof = S.prof || {};
+S.story = Object.assign({seen:{}, bonus:0}, S.story);
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 const $ = id => document.getElementById(id);
 
@@ -216,15 +259,18 @@ const isLogged = l => l && (l.weight || mealsDone(l).some(Boolean) || l.veg || l
 function calc(){
   const keys = Object.keys(S.logs).filter(k => isLogged(S.logs[k])).sort();
   let xp = 0, streak = 0, prev = null, best = 0;
+  let comeback = false;
   for (const k of keys){
-    streak = (prev && addDays(prev,1) === k) ? streak+1 : 1;
+    const ok = prev && (addDays(prev,1) === k || addDays(prev,2) === k); // 1 日までのお休みは連続が切れない
+    if (prev && !ok && (new Date(k) - new Date(prev)) / 86400000 >= 5) comeback = true;
+    streak = ok ? streak+1 : 1;
     best = Math.max(best, streak);
     xp += dayBase(S.logs[k]) + Math.min(streak,10) * 3;
     prev = k;
   }
   // 今日・昨日のどちらにも記録がなければ連続は途切れている
-  const live = (prev === today() || prev === addDays(today(),-1)) ? streak : 0;
-  return {xp, days: keys.length, streak: live, best};
+  const live = (prev === today() || prev === addDays(today(),-1) || prev === addDays(today(),-2)) ? streak : 0;
+  return {xp, days: keys.length, streak: live, best, comeback};
 }
 const levelOf = xp => Math.floor(Math.sqrt(xp/40)) + 1;
 const xpForLevel = lv => (lv-1)*(lv-1)*40;
@@ -256,13 +302,6 @@ const MET_COEF = 1.05; // kcal = 1.05 × (METs − 1) × 体重kg × 時間h
 const STAGES = ["はじまりの草原","小鳥の森","ひだまりの街道","霧の渓谷","星見の丘","砂時計の砂漠","氷の回廊","夜明けの城門","王都ルミナ","終わりなき空"];
 const STAGE_XP = 150; // 1 ステージあたり
 
-const EVENTS = [
-  {a:3,  t:"はじめての会話", s:"……記録、続けてくれてありがとう。まだ名前を呼ぶのは少し照れるけど、これからもよろしくね。"},
-  {a:10, t:"夕暮れの約束", s:"ねえ、無理に頑張らなくていいからね。食べた日も、食べすぎた日も、ちゃんと書いてくれたら私は嬉しい。"},
-  {a:25, t:"星見の丘で", s:"ここから見える灯りの一つ一つが、毎日の記録みたいだなって思ったの。あなたの灯りが一番明るいよ。"},
-  {a:50, t:"ひみつの打ち明け話", s:"最初は旅の案内役のつもりだったの。でも今は、あなたの毎日を見るのが楽しみになってる。……変かな？"},
-  {a:80, t:"約束の続き", s:"目標に届いても、届かなくても、この旅は続けようね。次の景色もあなたと見たいから。"}
-];
 
 function latestWeight(){
   const ks = Object.keys(S.logs).filter(k => S.logs[k].weight).sort();
@@ -276,7 +315,65 @@ function bmr(){
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-function affinity(c){ return c.days*5 + Math.min(c.best,30); }
+function affinity(c){ return c.days*5 + Math.min(c.best,30) + (S.story.bonus||0); }
+
+// ---------- 物語 ----------
+const REL = (window.STORY || []).filter(s => s.when.aff).map(s => s.when.aff).sort((x, y) => x - y);
+const nextRel = a => REL.find(t => t > a) || null;
+const prevRel = a => REL.filter(t => t <= a).pop() || 0;
+function storyCtx(){
+  const c = calc(), w = latestWeight();
+  return {
+    aff: affinity(c), stage: Math.floor(c.xp / STAGE_XP), streak: c.best, days: c.days,
+    wall: !!(S.start && w !== null && S.start - w >= 1),
+    goal: !!(S.goal && S.start && S.start > S.goal && w !== null && w <= S.goal),
+    comeback: c.comeback, exercise: Object.values(S.logs).some(l => exMin(l) > 0)
+  };
+}
+function whenOk(w, x){
+  for (const k in w){ const v = w[k]; if (typeof v === "boolean"){ if (!!x[k] !== v) return false; } else if (!(x[k] >= v)) return false; }
+  return true;
+}
+const pendingScenes = () => { const x = storyCtx(); return (window.STORY || []).filter(s => !S.story.seen[s.id] && whenOk(s.when, x)); };
+const fmt = t => t.split("{i}").join(S.type === "boy" ? "僕" : "私").split("{n}").join(S.name);
+
+// 衣装（ステージのクリア数で解放）。色だけ差し替える。
+const COSTUMES = {
+  girl: [
+    {n:"はじまりの服", u:0, c:{top:0xf4efff, bottom:0xff9ccd, acc:0xff7eb6}},
+    {n:"ひだまりのワンピース", u:2, c:{top:0xfff3c8, bottom:0xffb86b, acc:0x6be0a8}},
+    {n:"星見のドレス", u:5, c:{top:0x5a4a9a, bottom:0x3b2f72, acc:0xffd36b}},
+    {n:"王都の礼装", u:9, c:{top:0xffffff, bottom:0xc9a7ff, acc:0xffd36b}}
+  ],
+  boy: [
+    {n:"はじまりの服", u:0, c:{top:0x2b2f4a, bottom:0x3a3f66, acc:0xffb86b}},
+    {n:"ひだまりのシャツ", u:2, c:{top:0xfff3c8, bottom:0x6b7ba8, acc:0x6be0a8}},
+    {n:"星見のコート", u:5, c:{top:0x5a4a9a, bottom:0x2a2352, acc:0xffd36b}},
+    {n:"王都の礼装", u:9, c:{top:0xffffff, bottom:0x3a3f66, acc:0xffd36b}}
+  ]
+};
+// ステージごとの背景
+const STAGE_BG = [
+  "radial-gradient(ellipse at 50% 85%,#5aa86a 0%,#2f6b5a 45%,#1d3d4a 100%)",
+  "radial-gradient(ellipse at 50% 85%,#6bbf8a 0%,#3a7d6a 45%,#23495a 100%)",
+  "radial-gradient(ellipse at 50% 85%,#e8b868 0%,#9a7a4a 45%,#4a3a3a 100%)",
+  "radial-gradient(ellipse at 50% 85%,#8a9aa8 0%,#55667a 45%,#2a3448 100%)",
+  "radial-gradient(ellipse at 50% 85%,#5a4a9a 0%,#3b2f72 45%,#1d1840 100%)",
+  "radial-gradient(ellipse at 50% 85%,#e0a050 0%,#a06a3a 45%,#503028 100%)",
+  "radial-gradient(ellipse at 50% 85%,#8ad0e8 0%,#4a88b0 45%,#243a62 100%)",
+  "radial-gradient(ellipse at 50% 85%,#ff9a78 0%,#9a5a7a 45%,#3a2a5a 100%)",
+  "radial-gradient(ellipse at 50% 85%,#ffd88a 0%,#b07a8a 45%,#483a6a 100%)",
+  "radial-gradient(ellipse at 50% 85%,#9ad8ff 0%,#6a7ae0 45%,#2a2a6a 100%)"
+];
+// 目標体重の安全チェック（BMI 18.5 未満になる目標は受け付けない）
+function goalCheck(goal, hgt){
+  if (!goal) return "";
+  if (hgt){
+    const min = Math.ceil(18.5 * (hgt/100) * (hgt/100) * 10) / 10;
+    if (goal < min) return "身長 " + hgt + " cm だと、目標は " + min + " kg 以上にしてね。それより軽いと、体を壊すおそれがあるよ。";
+  } else if (goal < 35) return "目標がとても軽いみたい。入力ミスかな？ 身長を入れると、安全な範囲を確認できるよ。";
+  return "";
+}
 
 // 体重の 1 週間あたり減少率（%）
 function weeklyRate(){
@@ -374,11 +471,22 @@ function render(){
   const a = affinity(c), ln = line(c);
   $("cname").textContent = S.name; $("av").innerHTML = avatarSVG(MOOD_FACE[ln.m] || "smile", S.type);
   $("mood").textContent = "（"+ln.m+"）"; $("say").textContent = lastSay = ln.s;
-  window.charState = {type: S.type, face: MOOD_FACE[ln.m] || "smile"};
+  const cleared = Math.floor(c.xp / STAGE_XP);
+  const cl = COSTUMES[S.type] || COSTUMES.girl;
+  const ci = (S.costume < cl.length && cl[S.costume].u <= cleared) ? S.costume : 0;
+  window.charState = {type: S.type, face: MOOD_FACE[ln.m] || "smile", costume: ci, colors: cl[ci].c};
   document.dispatchEvent(new CustomEvent("charstate"));
-  const nextEv = EVENTS.find(e => e.a > a);
-  $("aff").textContent = a + (nextEv ? " / 次の思い出 "+nextEv.a : "");
-  $("affbar").style.width = (nextEv ? Math.min(100, a/nextEv.a*100) : 100)+"%";
+  $("stage").style.background = STAGE_BG[Math.min(cleared, STAGE_BG.length - 1)];
+  const nextEv = nextRel(a), pv = prevRel(a);
+  $("aff").textContent = a + (nextEv ? " / 次の物語 "+nextEv : "");
+  $("affbar").style.width = (nextEv ? Math.min(100, (a - pv) / (nextEv - pv) * 100) : 100)+"%";
+  const pend = pendingScenes();
+  $("storybtn").style.display = pend.length && $("story").hidden ? "" : "none";
+  if (pend.length){ $("storybtn").textContent = "新しい物語「" + pend[0].title + "」を読む"; $("storybtn").dataset.id = pend[0].id; }
+  $("costumes").innerHTML = cl.map((o, i) => {
+    const lock = o.u > cleared;
+    return `<button data-c="${i}" class="${i === ci ? "on" : ""}" ${lock ? "disabled" : ""}>${esc(o.n)}${lock ? "（ステージ " + o.u + " クリアで解放）" : ""}</button>`;
+  }).join("");
   $("lv").textContent = "Lv."+lv;
   const lo = xpForLevel(lv), hi = xpForLevel(lv+1);
   $("xptxt").textContent = c.xp+" XP（次まで "+(hi-c.xp)+"）";
@@ -414,10 +522,10 @@ function render(){
   if (c.days >= 100) badges.push("100 日の旅人");
   $("badges").innerHTML = badges.length ? badges.map(b=>`<span class="badge">${b}</span>`).join("") : '<span class="small">まだ称号はない。</span>';
 
-  const got = EVENTS.filter(e => e.a <= a);
-  $("events").innerHTML = got.length ? got.map(e=>`<div style="margin-bottom:10px"><b>${e.t}</b><div class="small" style="color:var(--fg)">${e.s}</div></div>`).join("") : '<span class="small">好感度 '+EVENTS[0].a+' で最初の思い出が開く。</span>';
+  const got = (window.STORY || []).filter(s => S.story.seen[s.id]);
+  $("events").innerHTML = got.length ? got.map(s=>`<button data-replay="${s.id}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(s.title)}</button>`).join("") : '<span class="small">記録をつけると、物語がひらいていく。</span>';
 
-  renderChart(ws); renderHist(); renderFood();
+  renderChart(ws); renderHist(); renderFood(); renderWeek();
 }
 
 // ---------- 食事・運動（カロリー） ----------
@@ -457,11 +565,44 @@ function renderFood(){
   window.__recent = rec;
 }
 
-function fillFood(){
-  const m = FOODS.find(f => f.n === $("f-name").value.trim());
-  const q = parseFloat($("f-qty").value) || 1;
-  $("f-hint").textContent = m ? `目安：${m.n} は 1 あたり ${m.k} kcal` : "";
-  if (m) $("f-kcal").value = Math.round(m.k * q);
+// 食品検索：①よく食べるもの（1 単位の目安） ②成分表（100g あたり、グラム入力）
+let DB = null, dbLoading = false, fsel = null;
+const fold = s => s.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).toLowerCase();
+const SYN = {"ご飯":"めし","ごはん":"めし","白米":"精白米","とり肉":"にわとり","鶏肉":"にわとり","鶏":"にわとり","豚肉":"ぶた","豚":"ぶた","牛肉":"うし","牛":"うし",
+  "卵":"鶏卵","たまご":"鶏卵","玉ねぎ":"たまねぎ","玉葱":"たまねぎ","鮭":"さけ","サケ":"さけ","鯖":"さば","イカ":"いか","エビ":"えび","蟹":"かに","カニ":"かに",
+  "味噌":"みそ","ラーメン":"中華めん","パスタ":"スパゲッティ","スパゲティ":"スパゲッティ","チョコ":"チョコレート","お茶":"茶","じゃが芋":"じゃがいも","さつま芋":"さつまいも"};
+function loadDB(){
+  if (DB || dbLoading) return; dbLoading = true;
+  fetch("foods.json").then(r => r.json()).then(j => {
+    DB = j.f.map(a => ({n: a[0].replace(/^＜[^＞]*＞\s*/, ""), k: a[1], s: fold(a[0])}));
+    if ($("f-name").value) searchFood();
+  }).catch(() => { dbLoading = false; });
+}
+function searchFood(){
+  const q = $("f-name").value.trim();
+  if (!q){ $("f-res").innerHTML = ""; return; }
+  // 各語は「入力そのまま」か「成分表の言い方（同義語）」のどちらかに当てはまればよい
+  const toks = q.split(/[ 　]+/).filter(Boolean).map(t => [fold(t), fold(SYN[t] || t)]);
+  const has = s => toks.every(v => v.some(x => s.includes(x)));
+  const pre = FOODS.map((f, i) => ({f, i})).filter(o => has(fold(o.f.n))).slice(0, 5);
+  const db = DB ? DB.map((d, i) => ({d, i})).filter(o => has(o.d.s)).sort((x, y) => x.d.n.length - y.d.n.length).slice(0, 12) : [];
+  let html = pre.map(o => `<button data-p="${o.i}">${esc(o.f.n)}<span>${o.f.k} kcal</span></button>`).join("")
+           + db.map(o => `<button data-d="${o.i}">${esc(o.d.n)}<span>100g ${o.d.k} kcal</span></button>`).join("");
+  if (!html) html = DB ? '<span class="small">見つからない。名前とカロリーを自分で入れてね。</span>' : '<span class="small">食品データを読み込み中…</span>';
+  $("f-res").innerHTML = html;
+}
+function applyFood(){
+  const q = parseFloat($("f-qty").value) || (fsel && fsel.kind === "d" ? 100 : 1);
+  if (!fsel) return;
+  $("f-kcal").value = Math.round(fsel.kind === "d" ? fsel.k * q / 100 : fsel.k * q);
+}
+function pickFood(kind, i){
+  if (kind === "p"){ const f = FOODS[i]; fsel = {kind:"p", n:f.n, k:f.k}; $("f-name").value = f.n; $("f-qlabel").textContent = "量（倍）"; $("f-qty").value = 1; $("f-hint").textContent = "1 あたり " + f.k + " kcal の目安"; }
+  else { const d = DB[i]; fsel = {kind:"d", n:d.n, k:d.k}; $("f-name").value = d.n; $("f-qlabel").textContent = "量（g）"; $("f-qty").value = 100; $("f-hint").textContent = "100g あたり " + d.k + " kcal（成分表）"; }
+  $("f-res").innerHTML = ""; applyFood();
+}
+function resetFoodForm(){
+  fsel = null; $("f-name").value = ""; $("f-kcal").value = ""; $("f-qty").value = 1; $("f-qlabel").textContent = "量（倍）"; $("f-hint").textContent = ""; $("f-res").innerHTML = "";
 }
 function exWeight(){ return parseFloat($("w").value) || latestWeight() || null; }
 function fillExercise(){
@@ -474,6 +615,28 @@ function fillExercise(){
 }
 
 
+function renderWeek(){
+  const days = []; for (let i = 6; i >= 0; i--) days.push(addDays(today(), -i));
+  const ls = days.map(k => S.logs[k] || null);
+  const logged = ls.filter(l => l && isLogged(l)).length;
+  const wk = days.filter(k => S.logs[k] && S.logs[k].weight);
+  const wTxt = wk.length >= 2 ? S.logs[wk[0]].weight + " → " + S.logs[wk[wk.length-1]].weight + " kg" : wk.length ? S.logs[wk[0]].weight + " kg" : "記録なし";
+  const fd = ls.filter(l => l && kIn(l) > 0);
+  const avg = fd.length ? Math.round(fd.reduce((a, l) => a + kIn(l), 0) / fd.length) : null;
+  const em = ls.reduce((a, l) => a + (l ? exMin(l) : 0), 0), ek = ls.reduce((a, l) => a + (l ? kOut(l) : 0), 0);
+  $("week").innerHTML = `<div class="item"><span class="grow">記録した日</span><b>${logged} / 7 日</b></div>`+
+    `<div class="item"><span class="grow">体重の動き</span><b>${wTxt}</b></div>`+
+    `<div class="item"><span class="grow">1 日の平均摂取</span><b>${avg === null ? "-" : avg + " kcal"}</b></div>`+
+    `<div class="item"><span class="grow">運動</span><b>${em} 分 / ${ek} kcal</b></div>`;
+  const vals = ls.map(l => l ? kIn(l) : 0), b = bmr();
+  const mx = Math.max(100, ...vals, b || 0) * 1.1, W = 480, H = 150, P = 24, bw = (W - P * 2) / 7;
+  const y = v => H - P - v / mx * (H - P * 1.6);
+  $("kchart").innerHTML = vals.every(v => v === 0) ? '<div class="small">食事のカロリーを入れると棒グラフが出る。</div>' :
+    `<svg viewBox="0 0 ${W} ${H}" width="100%">` +
+    (b ? `<line x1="${P}" x2="${W-P}" y1="${y(b)}" y2="${y(b)}" stroke="#6be0a8" stroke-dasharray="4 4"/><text x="${P}" y="${y(b)-3}">基礎代謝 ${b}</text>` : "") +
+    vals.map((v, i) => `<rect x="${P + i*bw + 6}" y="${y(v)}" width="${bw - 12}" height="${Math.max(0, H - P - y(v))}" rx="3" fill="#ffb86b"/>` +
+      `<text x="${P + i*bw + bw/2 - 10}" y="${H - 8}">${days[i].slice(5)}</text>` + (v ? `<text x="${P + i*bw + 8}" y="${y(v) - 3}">${v}</text>` : "")).join("") + `</svg>`;
+}
 function renderChart(ws){
   const pts = ws.slice(-30).map(k=>({k, w:S.logs[k].weight}));
   if (pts.length < 2){ $("chart").innerHTML = '<div class="small">体重を 2 日分記録するとグラフが出る。</div>'; return; }
@@ -504,27 +667,104 @@ document.addEventListener("chartap", () => {
   Sound.se("chime");
   clearTimeout(window.__sayT); window.__sayT = setTimeout(() => { $("say").textContent = lastSay; }, 3500);
 });
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  Sound.se("tap");
+function goTab(v){
   document.querySelectorAll("nav button,.view").forEach(e => e.classList.remove("cur"));
-  b.classList.add("cur"); $("v-"+b.dataset.v).classList.add("cur"); window.scrollTo(0,0);
-});
+  document.querySelector('nav button[data-v="' + v + '"]').classList.add("cur"); $("v-" + v).classList.add("cur"); window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => { Sound.se("tap"); goTab(b.dataset.v); });
+// ----- 物語の再生 -----
+let sc = null, typer = null;
+function typeText(txt){
+  clearInterval(typer); const el = $("st-text"); el.textContent = ""; let k = 0; sc.typing = true;
+  typer = setInterval(() => { k++; el.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(typer); sc.typing = false; } }, 28);
+  sc.full = txt;
+}
+function setFace(f){ window.charState = Object.assign({}, window.charState, {face: f}); document.dispatchEvent(new CustomEvent("charstate")); }
+function showLine(){
+  const s = sc.s;
+  if (sc.i < s.lines.length){ const l = s.lines[sc.i]; setFace(l[0]); typeText(fmt(l[1])); return; }
+  if (s.choice && !sc.chosen){
+    sc.wait = true; setFace("smile"); clearInterval(typer); sc.typing = false;
+    $("st-text").textContent = fmt(s.choice.q);
+    $("st-choices").innerHTML = s.choice.opts.map((o, i) => `<button data-o="${i}">${esc(fmt(o.t))}</button>`).join("");
+    return;
+  }
+  finishStory();
+}
+function openStory(id, replay){
+  const s = (window.STORY || []).find(x => x.id === id); if (!s) return;
+  sc = {s, i: 0, replay: !!replay, chosen: false, wait: false, typing: false};
+  $("st-name").textContent = S.name; $("st-title").textContent = s.title; $("st-choices").innerHTML = "";
+  $("story").hidden = false; $("storybtn").style.display = "none";
+  goTab("home"); window.scrollTo(0, 0); showLine();
+}
+function closeStory(){ clearInterval(typer); $("story").hidden = true; sc = null; render(); }
+function finishStory(){
+  const s = sc.s;
+  if (!sc.replay){ S.story.seen[s.id] = 1; save(); Sound.se("chime"); document.dispatchEvent(new CustomEvent("charcheer")); }
+  closeStory();
+}
+$("st-sheet").onclick = e => {
+  if (!sc || sc.wait || e.target.closest("button")) return;
+  if (sc.typing){ clearInterval(typer); sc.typing = false; $("st-text").textContent = sc.full; return; }
+  sc.i++; Sound.se("tap"); showLine();
+};
+$("st-choices").onclick = e => {
+  const b = e.target.closest("button"); if (!b || !sc) return;
+  const o = sc.s.choice.opts[+b.dataset.o];
+  if (!sc.replay) S.story.bonus = (S.story.bonus || 0) + (o.aff || 0);
+  sc.chosen = true; sc.wait = false; $("st-choices").innerHTML = "";
+  setFace(o.reply[0]); typeText(fmt(o.reply[1])); sc.i = sc.s.lines.length; Sound.se("on");
+};
+$("st-close").onclick = () => closeStory();
+$("storybtn").onclick = () => { Sound.se("tap"); openStory($("storybtn").dataset.id, false); };
+$("events").onclick = e => { const b = e.target.closest("button"); if (b && b.dataset.replay) openStory(b.dataset.replay, true); };
+$("costumes").onclick = e => { const b = e.target.closest("button"); if (!b || b.disabled) return; S.costume = +b.dataset.c; save(); render(); Sound.se("on"); };
+
+// ----- 初期設定（はじめて開いたとき） -----
+let obType = "girl", obSex = null;
+function markOb(){
+  $("ob-g").className = obType === "girl" ? "on" : ""; $("ob-b").className = obType === "boy" ? "on" : "";
+  $("ob-f").className = obSex === "f" ? "on" : ""; $("ob-m").className = obSex === "m" ? "on" : "";
+  $("ob-name").placeholder = obType === "boy" ? "ハル" : "ミナ";
+}
+$("ob-g").onclick = () => { obType = "girl"; markOb(); }; $("ob-b").onclick = () => { obType = "boy"; markOb(); };
+$("ob-f").onclick = () => { obSex = obSex === "f" ? null : "f"; markOb(); };
+$("ob-m").onclick = () => { obSex = obSex === "m" ? null : "m"; markOb(); };
+$("ob-go").onclick = () => {
+  const hgt = parseFloat($("ob-h").value) || null, goal = parseFloat($("ob-goal").value) || null, start = parseFloat($("ob-start").value) || null;
+  const err = goalCheck(goal, hgt);
+  if (err){ $("ob-err").textContent = err; return; }
+  S.type = obType; S.name = $("ob-name").value.trim() || (obType === "boy" ? "ハル" : "ミナ");
+  S.prof = {h: hgt, age: parseInt($("ob-age").value, 10) || null, sex: obSex};
+  S.start = start; S.goal = goal; S.onboarded = true; save();
+  $("onb").hidden = true; Sound.unlock(); init();
+};
+
 $("goFood").onclick = () => document.querySelector('nav button[data-v="food"]').click();
 $("f-slots").onclick = e => { const s = e.target.dataset.s; if (s === undefined) return; foodSlot = +s; Sound.se("tap"); renderFood(); };
-$("f-name").oninput = fillFood; $("f-qty").oninput = fillFood;
+$("f-name").oninput = () => { loadDB(); if (fsel && $("f-name").value !== fsel.n) fsel = null; searchFood(); };
+$("f-name").onfocus = loadDB;
+$("f-qty").oninput = applyFood;
+$("f-res").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.p !== undefined) pickFood("p", +b.dataset.p); else if (b.dataset.d !== undefined) pickFood("d", +b.dataset.d);
+  Sound.se("tap");
+};
 $("f-recent").onclick = e => {
   const i = e.target.dataset.r; if (i === undefined) return;
-  const f = window.__recent[i]; $("f-name").value = f.n; $("f-qty").value = 1; $("f-kcal").value = f.k; $("f-hint").textContent = ""; Sound.se("tap");
+  const f = window.__recent[i]; fsel = null; $("f-res").innerHTML = ""; $("f-name").value = f.n; $("f-qlabel").textContent = "量（倍）"; $("f-qty").value = 1; $("f-kcal").value = f.k; $("f-hint").textContent = ""; Sound.se("tap");
 };
 $("f-add").onclick = () => {
   let n = $("f-name").value.trim(); const k = parseFloat($("f-kcal").value), q = parseFloat($("f-qty").value) || 1;
   if (!n){ alert("食べ物の名前を入れてね。"); return; }
   if (!(k >= 0 && k <= 5000)){ alert("カロリーは 0〜5000 kcal の範囲で入れてね。"); return; }
-  if (q !== 1 && FOODS.some(f => f.n === n)) n += " ×" + q;
+  if (fsel && fsel.kind === "p" && q !== 1) n += " ×" + q;
+  else if (fsel && fsel.kind === "d") n += " " + q + "g";
   const l = todayLog(); l.foods.push({m: foodSlot, n, k: Math.round(k)});
   l.meals[foodSlot] = true; draft.meals[foodSlot] = true;
   save(); renderChecks(); render();
-  $("f-name").value = ""; $("f-kcal").value = ""; $("f-qty").value = 1; $("f-hint").textContent = "";
+  resetFoodForm();
   Sound.se("on");
 };
 $("e-type").onchange = fillExercise; $("e-min").oninput = fillExercise;
@@ -572,6 +812,7 @@ $("save").onclick = () => {
   if (Math.floor(after / STAGE_XP) > stB){ setTimeout(() => Sound.se("stage"), 450); $("gain").textContent += "　ステージクリア。"; }
   else if (levelOf(after) > lvB){ setTimeout(() => Sound.se("levelup"), 450); $("gain").textContent += "　レベルアップ。"; }
   else if (after > before) setTimeout(() => Sound.se("xp"), 450);
+  if (pendingScenes().length) $("gain").textContent += "　新しい物語がひらいた。";
 };
 
 // 相棒のタイプ選択（保存ボタンで確定。名前が初期値のままならタイプに合わせて変える）
@@ -584,6 +825,8 @@ $("x-m").onclick = () => { pickSex = pickSex==="m" ? null : "m"; markSex(); };
 $("t-girl").onclick = () => { pickType = "girl"; markType(); };
 $("t-boy").onclick = () => { pickType = "boy"; markType(); };
 $("s-save").onclick = () => {
+  const gErr = goalCheck(parseFloat($("s-goal").value) || null, parseFloat($("s-h").value) || null);
+  if (gErr){ alert(gErr); return; }
   const nm = $("s-name").value.trim();
   if (pickType && pickType !== S.type && (!nm || nm === "ミナ" || nm === "ハル")) S.name = pickType === "boy" ? "ハル" : "ミナ";
   else S.name = nm || (pickType === "boy" ? "ハル" : "ミナ");
@@ -611,8 +854,11 @@ function init(){
   markSnd(); pickType = S.type; markType(); $("s-name").value = S.name; $("s-start").value = S.start||""; $("s-goal").value = S.goal||"";
   $("s-h").value = S.prof.h||""; $("s-age").value = S.prof.age||""; pickSex = S.prof.sex||null; markSex();
   $("e-type").innerHTML = EXERCISES.map((e,i)=>`<option value="${i}">${e.n}</option>`).join("") + '<option value="x">その他（手入力）</option>';
-  $("foodlist").innerHTML = FOODS.map(f=>`<option value="${esc(f.n)}">${f.k} kcal</option>`).join("");
   loadDraft(); xpMark = calc().xp; renderChecks(); render(); fillExercise();
+  if (!S.onboarded){
+    if (Object.keys(S.logs).length){ S.onboarded = true; save(); } // 以前から使っている人には出さない
+    else { markOb(); $("onb").hidden = false; }
+  }
 }
 init();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});

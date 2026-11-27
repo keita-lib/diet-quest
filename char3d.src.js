@@ -52,12 +52,13 @@ import {
     return [Math.sin(a) * R, y, Math.cos(a) * R * 0.97 + (lift || 0)];
   }
 
-  function buildChar(type){
+  function buildChar(type, colors){
     const boy = type === "boy";
     const C = boy
       ? {hair: 0x2f4a7a, iris: 0x5ec8e5, top: 0x2b2f4a, bottom: 0x3a3f66, acc: 0xffb86b}
       : {hair: 0x6d47a8, iris: 0xff7eb6, top: 0xf4efff, bottom: 0xff9ccd, acc: 0xff7eb6};
     const skin = 0xffe6d6;
+    if (colors){ C.top = colors.top; C.bottom = colors.bottom; C.acc = colors.acc; } // 衣装の色
     const R = {root: new Group()};
     const root = R.root;
 
@@ -171,7 +172,7 @@ import {
     return R;
   }
 
-  let R = null, curType = null;
+  let R = null, curKey = null;
   const state = {face: "smile", cheer: 0, tap: 0, wave: 2.5};
   const cur = {armL: 0.12, armR: -0.12, tilt: 0, droop: 0, bodyY: 1, lookX: 0, lookY: 0};
   const look = {x: 0, y: 0};
@@ -182,9 +183,10 @@ import {
     R.root.traverse(o => { if (o.geometry && o.geometry !== SPH) o.geometry.dispose(); if (o.material) o.material.dispose(); });
     R = null;
   }
-  function setType(t){
-    if (t === curType && R) return;
-    disposeChar(); curType = t; R = buildChar(t); scene.add(R.root); setFace(state.face);
+  function setType(t, costume, colors){
+    const key = t + ":" + costume;
+    if (key === curKey && R) return;
+    disposeChar(); curKey = key; R = buildChar(t, colors); scene.add(R.root); setFace(state.face);
   }
   const BROW = {smile: [-0.06, 0.06], happy: [-0.12, 0.12], worry: [0.42, -0.42], sad: [0.32, -0.32]};
   function setFace(f){
@@ -200,7 +202,7 @@ import {
   }
   function sync(){
     const s = window.charState || {};
-    setType(s.type || "girl"); setFace(s.face || "smile");
+    setType(s.type || "girl", s.costume || 0, s.colors); setFace(s.face || "smile");
   }
   document.addEventListener("charstate", sync);
   document.addEventListener("charcheer", () => { state.cheer = 1.4; });
